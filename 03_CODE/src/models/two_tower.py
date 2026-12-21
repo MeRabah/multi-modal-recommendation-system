@@ -87,6 +87,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from src.models.rerank import rerank_warm
+
 SEED = 42
 
 #: Feature name -> file in ``processed_data/features``.
@@ -119,44 +121,6 @@ def load_features(
     mask_path = feature_dir / "image_mask.npy"
     mask = np.load(mask_path).astype(bool) if mask_path.exists() else None
     return feats, mask
-
-
-def rerank_warm(
-    main: np.ndarray,
-    collab: np.ndarray,
-    candidates: np.ndarray,
-    alpha: float,
-) -> np.ndarray:
-    """Re-order each user's warm items with a collaborative score, keeping slots.
-
-    For each user, the warm candidates are ordered by
-    ``z(main) + alpha · z(collab)`` (both standardised over that user's warm
-    candidates) and then receive the **same set of score values** that
-    ``main`` gave them, best value to best item. Cold items keep their
-    ``main`` score. So the number of new items in every top-K list does not
-    change; only *which* known items fill the other slots does. (A plain sum
-    would also change how many new items are shown, which on 5-core data
-    inflates the scores, see notebook 03.)
-
-    Args:
-        main: ``(n_users, n_items)`` scores of the multi-modal model.
-        collab: ``(n_users, n_items)`` scores of a collaborative model.
-        candidates: Boolean ``(n_users, n_items)``: warm items not yet seen by
-            the user (seen items are masked by the evaluation anyway).
-        alpha: Weight of the collaborative score (0 = order of ``main``).
-
-    Returns:
-        ``(n_users, n_items)`` scores.
-    """
-    out = np.array(main, dtype=np.float64, copy=True)
-    for r in range(len(out)):
-        idx = np.flatnonzero(candidates[r])
-        if len(idx) < 2:
-            continue
-        m, c = out[r, idx], np.asarray(collab[r, idx], dtype=np.float64)
-        order = (m - m.mean()) / (m.std() + 1e-9) + alpha * (c - c.mean()) / (c.std() + 1e-9)
-        out[r, idx[np.argsort(-order, kind="stable")]] = np.sort(m)[::-1]
-    return out
 
 
 class _Projection(nn.Module):
@@ -601,6 +565,38 @@ class TwoTower:
         for r, u in enumerate(users):
             cand[r, self._seen.get(int(u), [])] = False
         return rerank_warm(s, self.bpr.score(users), cand, self.bpr_blend)
+
+    @torch.no_grad()
+    def serving_arrays(self) -> dict[str, np.ndarray]:
+        """Everything needed to recommend without PyTorch (see ``src/serving``).
+
+        Returns:
+            Dict of arrays: ``item_vecs``, ``user_vecs``, ``content`` (item
+            content before normalisation), ``hist_w`` / ``hist_b`` (user-side
+            projection of the pooled history), ``temperature``, ``warm``,
+            ``gates`` and, with re-ranking, the BPR-MF factors.
+        """
+        if self.net is None or self.net.hist_proj is None or self.residual:
+            raise RuntimeError("needs a fitted model with use_history=True, residual=False")
+        self.net.eval()
+        x, avail = self._tensors()
+        content, _ = self.net.content(x, avail)
+        out = {
+            "item_vecs": self.item_vecs,
+            "user_vecs": self.user_vecs,
+            "content": content.cpu().numpy(),
+            "hist_w": self.net.hist_proj.weight.cpu().numpy(),
+            "hist_b": self.net.hist_proj.bias.cpu().numpy(),
+            "temperature": np.float32(self.temperature),
+            "warm": self.warm_items,
+        }
+        if self._gates is not None:
+            out["gates"] = self._gates
+            out["modalities"] = np.array(list(self.features))
+        if self.bpr is not None:
+            out.update(bpr_user=self.bpr.user_emb, bpr_item=self.bpr.item_emb,
+                       bpr_bias=self.bpr.item_bias, alpha=np.float32(self.bpr_blend))
+        return out
 
     def gate_weights(self) -> pd.DataFrame | None:
         """Learned modality weights per item, for interpretability.

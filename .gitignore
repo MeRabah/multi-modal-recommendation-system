@@ -1,0 +1,17 @@
+.DS_Store
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Final archive and recorded video are delivered on the flash drive, not through Git
+*.rar
+*.mp4
+dist/

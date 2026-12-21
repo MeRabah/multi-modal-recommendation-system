@@ -293,6 +293,12 @@ def build_model(name: str, seed: int = SEED, feature_dir: Path | None = None):
 
         feats, image_mask = load_features(feature_dir)
         return TwoTower(feats, image_mask, bpr_blend=2.0, seed=seed)
+    if name == "content_tower_bpr":
+        from src.models.two_tower import TwoTower, load_features
+
+        # no ID embeddings: the collaborative signal comes from the re-ranking only
+        feats, image_mask = load_features(feature_dir)
+        return TwoTower(feats, image_mask, use_ids=False, bpr_blend=2.0, seed=seed)
     raise ValueError(f"unknown model {name!r}")
 
 
@@ -305,6 +311,7 @@ MODEL_NAMES = (
     "content_text_image",
     "two_tower",
     "two_tower_bpr",
+    "content_tower_bpr",
 )
 
 
