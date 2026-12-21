@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{All products} & \multicolumn{2}{c}{Known products} & \multicolumn{2}{c}{New products} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model & R@20 & N@20 & R@20 & N@20 & R@20 & N@20 \\
+\midrule
+Popularity & 0.343 & 0.186 & 0.508 & 0.264 & 0.000 & 0.000 \\
+Item-kNN & 0.244 & 0.154 & 0.359 & 0.219 & 0.000 & 0.000 \\
+BPR-MF & \textbf{0.345}{\scriptsize\,$\pm$\,0.002} & \textbf{0.199}{\scriptsize\,$\pm$\,0.002} & \textbf{0.510}{\scriptsize\,$\pm$\,0.002} & \textbf{0.282}{\scriptsize\,$\pm$\,0.002} & 0.000 & 0.000 \\
+Text kNN & 0.108 & 0.054 & 0.133 & 0.065 & 0.042 & 0.017 \\
+\midrule
+Two-tower & 0.113{\scriptsize\,$\pm$\,0.002} & 0.063{\scriptsize\,$\pm$\,0.001} & 0.140{\scriptsize\,$\pm$\,0.004} & 0.074{\scriptsize\,$\pm$\,0.003} & \textbf{0.056}{\scriptsize\,$\pm$\,0.004} & \textbf{0.027}{\scriptsize\,$\pm$\,0.002} \\
+Two-tower + BPR & 0.266{\scriptsize\,$\pm$\,0.010} & 0.152{\scriptsize\,$\pm$\,0.004} & 0.366{\scriptsize\,$\pm$\,0.009} & 0.200{\scriptsize\,$\pm$\,0.004} & \textbf{0.056}{\scriptsize\,$\pm$\,0.004} & \textbf{0.027}{\scriptsize\,$\pm$\,0.002} \\
+Content tower + BPR & 0.330{\scriptsize\,$\pm$\,0.003} & 0.182{\scriptsize\,$\pm$\,0.005} & 0.469{\scriptsize\,$\pm$\,0.002} & 0.250{\scriptsize\,$\pm$\,0.005} & 0.037{\scriptsize\,$\pm$\,0.008} & 0.013{\scriptsize\,$\pm$\,0.002} \\
+\bottomrule
+\end{tabular}

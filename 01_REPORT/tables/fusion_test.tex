@@ -1,0 +1,15 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{All products} & \multicolumn{2}{c}{Known products} & \multicolumn{2}{c}{New products} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model & R@20 & N@20 & R@20 & N@20 & R@20 & N@20 \\
+\midrule
+Learned gate (two-tower) & 0.074{\scriptsize\,$\pm$\,0.006} & \textbf{0.041}{\scriptsize\,$\pm$\,0.002} & 0.084{\scriptsize\,$\pm$\,0.006} & 0.044{\scriptsize\,$\pm$\,0.001} & 0.065{\scriptsize\,$\pm$\,0.003} & 0.033{\scriptsize\,$\pm$\,0.003} \\
+Early (concatenation) & 0.074{\scriptsize\,$\pm$\,0.005} & 0.039{\scriptsize\,$\pm$\,0.002} & 0.083{\scriptsize\,$\pm$\,0.006} & 0.041{\scriptsize\,$\pm$\,0.003} & 0.067{\scriptsize\,$\pm$\,0.002} & 0.033{\scriptsize\,$\pm$\,0.003} \\
+Equal average & \textbf{0.075}{\scriptsize\,$\pm$\,0.001} & 0.040{\scriptsize\,$\pm$\,0.001} & 0.083{\scriptsize\,$\pm$\,0.006} & 0.041{\scriptsize\,$\pm$\,0.003} & \textbf{0.067}{\scriptsize\,$\pm$\,0.006} & \textbf{0.034}{\scriptsize\,$\pm$\,0.002} \\
+Late (score average) & 0.071{\scriptsize\,$\pm$\,0.002} & 0.035{\scriptsize\,$\pm$\,0.001} & \textbf{0.086}{\scriptsize\,$\pm$\,0.000} & 0.043{\scriptsize\,$\pm$\,0.002} & 0.054{\scriptsize\,$\pm$\,0.003} & 0.024{\scriptsize\,$\pm$\,0.001} \\
+\midrule
+No ID dropout & 0.072{\scriptsize\,$\pm$\,0.006} & 0.037{\scriptsize\,$\pm$\,0.004} & 0.086{\scriptsize\,$\pm$\,0.002} & \textbf{0.044}{\scriptsize\,$\pm$\,0.003} & 0.059{\scriptsize\,$\pm$\,0.008} & 0.027{\scriptsize\,$\pm$\,0.004} \\
+Shuffled images & 0.065{\scriptsize\,$\pm$\,0.005} & 0.035{\scriptsize\,$\pm$\,0.002} & 0.078{\scriptsize\,$\pm$\,0.010} & 0.042{\scriptsize\,$\pm$\,0.003} & 0.052{\scriptsize\,$\pm$\,0.004} & 0.025{\scriptsize\,$\pm$\,0.004} \\
+\bottomrule
+\end{tabular}
