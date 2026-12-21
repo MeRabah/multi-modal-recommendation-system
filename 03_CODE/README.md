@@ -1,12 +1,63 @@
-# Multi-Modal Recommendation System (text + images)
+# P18: Multi-Modal Recommendation System (Text + Image)
 
-## Development
+Machine Learning project, Recommendation Systems 2026-2027 (Prof. A. Moussaoui), Ferhat Abbas
+University, Setif 1. The system recommends Amazon *Luxury Beauty* products by combining three signals:
+product text, product pictures and past purchases. Its goal is to also recommend **new products**,
+which nobody has reviewed yet and which classical collaborative filtering can never show.
+
+**Group members:** Rabah Messai, Souhil Cheurfi.
+
+## Quick start
+
+Python 3.13. From this folder:
 
 ```bash
-python -m virtualenv venv # setup virtual environment
-source venv/bin/activate # activate the virtual environment
-pip install -r requirements.txt # install the dependencies
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 ```
+
+Data (about 5 minutes): download `Luxury_Beauty_5.json.gz` and `meta_Luxury_Beauty.json.gz` from the
+[Amazon Review Data (2018) page](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/) into
+`raw_data/Luxury_Beauty/`, then:
+
+```bash
+python -m src.data.build_processed_dataset    # clean, 5-core, processed_data/*.parquet
+python -m src.data.time_split                 # train / val / test by date
+python -m src.data.download_images            # product pictures
+python -m src.features.extract_features       # MiniLM and CLIP vectors
+```
+
+Demo:
+
+```bash
+python -m src.serving.export                  # train the final model (about 15 s) and save it
+python -m src.demo.app                        # http://localhost:8000
+```
+
+Reproduce the report:
+
+```bash
+python -m src.evaluation.ablation             # every model and ablation, 3 seeds (about 10 min on 8 cores)
+python -m src.data.merge_variants             # data-quality check
+python -m src.evaluation.ablation --data processed_data/merged --out results/merged \
+    --variants popularity itemknn bpr content_text full full+bpr text+image text+image+title+bpr
+python -m src.retrieval.faiss_index           # search speed
+python -m src.evaluation.report_assets        # figures and tables of ../01_REPORT
+python -m pytest tests
+```
+
+## Main results (test, Recall@20, mean of 3 seeds)
+
+| model | all products | known products | new products |
+|---|---|---|---|
+| Popularity | 0.056 | 0.139 | 0.000 |
+| Item-kNN | 0.076 | 0.175 | 0.000 |
+| BPR-MF | 0.082 | **0.191** | 0.000 |
+| Two-tower + BPR (chosen on validation) | 0.108 | 0.164 | 0.065 |
+| Content tower + BPR (simpler, found by the ablation) | **0.131** | 0.189 | **0.084** |
+
+The last model removes the ID embeddings. It ties with the one above on validation (0.073 vs 0.074);
+its advantage was only seen on test, so read it as a finding to confirm, not as a tuned result.
 
 ## Folder Structure
 
@@ -17,9 +68,14 @@ mmrecsys/
 ├── README.md
 ├── requirements.txt
 ├── src/
-│   ├── models/
-│   ├── data/
-│   └── evaluation/
+│   ├── data/        # cleaning, time split, pictures, variant merging
+│   ├── features/    # MiniLM and CLIP extraction
+│   ├── models/      # baselines, two-tower model, re-ranking
+│   ├── evaluation/  # metrics, ablations, figures of the report
+│   ├── retrieval/   # Faiss index
+│   ├── serving/     # model export, recommender without PyTorch
+│   └── demo/        # local web demo
+├── tests/
 ├── notebooks/
 ├── venv/ # ignored
 ├── .git/
@@ -143,3 +199,14 @@ Test results (Recall@20, mean of seeds 0, 1, 2):
 ordered" from "how high they are placed". Note: the data is 5-core, so an item still cold at the
 cut-off is certain to get reviews later; a constant boost for new items inflates the scores a lot
 (see notebook 03). No reported model uses such a boost.
+
+## Ablations, retrieval and serving
+
+- `src/evaluation/ablation.py`: text only, image only, text + image, with and without the collaborative
+  part; early, average, gated and late fusion; no ID dropout; shuffled pictures. Also reports coverage,
+  Gini, mean popularity and a paired bootstrap over users.
+- `src/evaluation/beyond_accuracy.py`: the exposure metrics and the bootstrap.
+- `src/data/merge_variants.py`: some variants of a product (for example 8 shades of one nail polish)
+  share the same reviews in the raw data. This keeps one product per group for a robustness check.
+- `src/retrieval/faiss_index.py` and `src/serving/`: PyTorch trains and exports, Faiss and NumPy serve.
+  Do not import Faiss and PyTorch in one process on macOS: both load OpenMP and the process crashes.
