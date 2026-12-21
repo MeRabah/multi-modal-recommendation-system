@@ -1,3 +1,10 @@
+"""Compare the candidate Amazon categories: size, and share of usable products.
+
+Needs the raw files of the three categories in ``raw_data/``. Usage::
+
+    python -m src.data.dataset_explore
+"""
+
 from src.data.dataset_loader import (
     has_image,
     has_text,
@@ -9,6 +16,7 @@ CATEGORIES = ["Industrial_and_Scientific", "Luxury_Beauty", "Musical_Instruments
 
 
 def summarize(category: str) -> None:
+    """Print the number of reviews, users and usable products of a category."""
     reviews = load_category_reviews(category)
     meta = load_category_meta(category)
     meta["has_image"] = meta.apply(has_image, axis=1)

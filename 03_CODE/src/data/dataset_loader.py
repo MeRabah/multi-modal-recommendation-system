@@ -1,3 +1,5 @@
+"""Read the raw Amazon files and build the text and image address of a product."""
+
 import gzip
 import json
 import re
@@ -20,6 +22,7 @@ META_FIELDS = [
 
 
 def read_reviews(path: Path) -> pd.DataFrame:
+    """Read a gzipped review file and keep the four columns we use."""
     df = pd.read_json(
         path,
         lines=True,
@@ -30,10 +33,12 @@ def read_reviews(path: Path) -> pd.DataFrame:
 
 
 def load_category_reviews(category: str) -> pd.DataFrame:
+    """Load the 5-core reviews of a category from ``raw_data/``."""
     return read_reviews(RAW_PATH / category / f"{category}_5.json.gz")
 
 
 def read_meta(path: Path) -> pd.DataFrame:
+    """Read a gzipped metadata file line by line, keeping only ``META_FIELDS``."""
     rows = []
     with gzip.open(path, "rt", encoding="utf-8") as f:
         for line in f:
@@ -43,11 +48,13 @@ def read_meta(path: Path) -> pd.DataFrame:
 
 
 def load_category_meta(category: str) -> pd.DataFrame:
+    """Load the product metadata of a category, one row per product."""
     df = read_meta(RAW_PATH / category / f"meta_{category}.json.gz")
     return df.drop_duplicates("asin")
 
 
 def first_image_url(row) -> str | None:
+    """Return the first image address of a product (high resolution first), or None."""
     for col in ("imageURLHighRes", "imageURL"):
         v = row[col]
         if isinstance(v, list) and len(v) > 0:
@@ -56,15 +63,18 @@ def first_image_url(row) -> str | None:
 
 
 def has_image(row) -> bool:
+    """Return True if the product has at least one image address."""
     return first_image_url(row) is not None
 
 
 def has_text(row) -> bool:
+    """Return True if the product has a title and at least 20 characters of text."""
     text = build_text(row)
     return bool(row["title"]) and len(text) >= 20
 
 
 def build_text(row) -> str:
+    """Join title, brand, features and description, without HTML tags."""
     parts = [row["title"] or "", row["brand"] or ""]
     for col in ("feature", "description"):
         v = row[col]

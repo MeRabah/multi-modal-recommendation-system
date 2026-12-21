@@ -47,9 +47,6 @@ SEED = 42
 ScoreFn = Callable[[np.ndarray], np.ndarray]
 
 
-# --------------------------------------------------------------------------
-# Metrics for a single user
-# --------------------------------------------------------------------------
 def recall_at_k(ranked: np.ndarray, truth: set, k: int) -> float:
     """Recall@K for one user.
 
@@ -85,9 +82,6 @@ def ndcg_at_k(ranked: np.ndarray, truth: set, k: int) -> float:
     return dcg / idcg
 
 
-# --------------------------------------------------------------------------
-# Evaluation set
-# --------------------------------------------------------------------------
 @dataclass
 class EvalSet:
     """Everything needed to score one stage of the split.
@@ -156,9 +150,6 @@ def build_eval_set(split: dict, stage: str = "test") -> EvalSet:
     return EvalSet(stage, fit, n_users, n_items, users, history, truth, cold_items, n_cold_users)
 
 
-# --------------------------------------------------------------------------
-# Main entry point
-# --------------------------------------------------------------------------
 def top_k(scores: np.ndarray, k: int) -> np.ndarray:
     """Indices of the ``k`` highest scores in each row, best first."""
     k = min(k, scores.shape[1])

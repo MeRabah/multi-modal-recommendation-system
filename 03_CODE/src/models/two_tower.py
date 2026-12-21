@@ -127,6 +127,7 @@ class _Projection(nn.Module):
     """Feature size → ``dim``: Dropout → Linear, or a two-layer MLP."""
 
     def __init__(self, d_in: int, dim: int, dropout: float, mlp: bool = False) -> None:
+        """Create the layers."""
         super().__init__()
         if mlp:
             self.net = nn.Sequential(
@@ -136,6 +137,7 @@ class _Projection(nn.Module):
             self.net = nn.Sequential(nn.Dropout(dropout), nn.Linear(d_in, dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Project the features of a batch."""
         return self.net(x)
 
 
@@ -147,6 +149,7 @@ class _Residual(nn.Module):
     """
 
     def __init__(self, d: int, rank: int, dropout: float) -> None:
+        """Create the layers, with the correction set to zero."""
         super().__init__()
         self.drop = nn.Dropout(dropout)
         self.down = nn.Linear(d, rank, bias=False)
@@ -154,6 +157,7 @@ class _Residual(nn.Module):
         nn.init.zeros_(self.up.weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Return the input plus its learned correction."""
         return x + self.up(self.down(self.drop(x)))
 
 
@@ -193,6 +197,7 @@ class TwoTowerNet(nn.Module):
         content_bias: bool = False,
         residual: bool = False,
     ) -> None:
+        """Create the projections, the gate and the ID embeddings."""
         super().__init__()
         if fusion not in ("gate", "mean", "concat"):
             raise ValueError("fusion must be 'gate', 'mean' or 'concat'")
@@ -235,7 +240,6 @@ class TwoTowerNet(nn.Module):
                 nn.init.normal_(e.weight, std=0.01)
             nn.init.zeros_(self.item_bias.weight)
 
-    # ---- item tower ------------------------------------------------------
     def gate_weights(self, x: dict[str, torch.Tensor], avail: torch.Tensor) -> torch.Tensor:
         """Per-item modality weights ``(n_items, n_modalities)`` summing to 1.
 
@@ -290,7 +294,6 @@ class TwoTowerNet(nn.Module):
             bias = bias + keep * self.item_bias.weight.squeeze(1)
         return torch.cat([*parts, bias.unsqueeze(1)], dim=1)
 
-    # ---- user tower ------------------------------------------------------
     def user_vectors(
         self, users: torch.Tensor, pooled: torch.Tensor | None, temperature: float
     ) -> torch.Tensor:
@@ -373,6 +376,7 @@ class TwoTower:
         seed: int = SEED,
         device: str | None = None,
     ) -> None:
+        """Store the features and the hyper-parameters."""
         self.features = {m: np.asarray(x, dtype=np.float32) for m, x in features.items()}
         n = {len(x) for x in self.features.values()}
         if len(n) != 1:
@@ -396,8 +400,8 @@ class TwoTower:
         self.item_vecs: np.ndarray | None = None
         self._gates: np.ndarray | None = None
 
-    # ------------------------------------------------------------------
     def _tensors(self) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
+        """Return the features and the modality mask as tensors on the device."""
         dev = self.device
         x = {m: torch.as_tensor(v, device=dev) for m, v in self.features.items()}
         avail = torch.ones(self.n_feat_items, len(x), dtype=torch.bool, device=dev)

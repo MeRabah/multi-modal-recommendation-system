@@ -1,3 +1,13 @@
+"""Download the product images, reduced to 256 pixels.
+
+Images go to ``processed_data/images/{item_idx}.jpg`` and the result of each
+download to ``processed_data/image_status.csv``. Existing files are kept.
+
+Usage::
+
+    python -m src.data.download_images
+"""
+
 import hashlib
 import io
 import time
@@ -17,10 +27,12 @@ HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 
 def file_md5(path: Path) -> str:
+    """Return the MD5 hash of a file, used to find identical images."""
     return hashlib.md5(path.read_bytes()).hexdigest()
 
 
 def download_one(item_idx: int, url: str) -> dict:
+    """Download and resize one image; return its status and hash."""
     path = IMG_DIR / f"{item_idx}.jpg"
     if path.exists():
         return {"item_idx": item_idx, "status": "ok", "md5": file_md5(path)}
@@ -42,6 +54,7 @@ def download_one(item_idx: int, url: str) -> dict:
 
 
 def download_all() -> None:
+    """Download every image in parallel and write the status file."""
     items = pd.read_parquet(PROCESSED_DATA / "items.parquet")
     IMG_DIR.mkdir(parents=True, exist_ok=True)
     jobs = list(zip(items["item_idx"].tolist(), items["image_url"].tolist()))

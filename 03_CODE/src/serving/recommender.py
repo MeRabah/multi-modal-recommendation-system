@@ -29,6 +29,7 @@ class Recommender:
     """
 
     def __init__(self, path: Path) -> None:
+        """Load the exported arrays and build the search index."""
         with np.load(path) as z:
             self.a = {k: z[k] for k in z.files}
         self.warm = self.a["warm"].astype(bool)

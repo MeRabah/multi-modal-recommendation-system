@@ -1,3 +1,13 @@
+"""Build the processed dataset: usable products, 5-core filter, integer ids.
+
+Writes ``interactions.parquet``, ``items.parquet`` and ``users.parquet`` to
+``processed_data/``.
+
+Usage (from the repo root, after ``download_raw.py``)::
+
+    python -m src.data.build_processed_dataset
+"""
+
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +36,7 @@ EXCLUDE_ASINS = [
 
 
 def keep_usable(reviews: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
+    """Keep reviews of products with text and image, one (the oldest) per user and product."""
     usable_filter = meta.apply(has_image, axis=1) & meta.apply(has_text, axis=1)
     usable_asins = meta.loc[usable_filter, "asin"]
 
@@ -36,6 +47,7 @@ def keep_usable(reviews: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
 
 
 def kcore(df: pd.DataFrame, k: int = K) -> pd.DataFrame:
+    """Drop users and products with fewer than ``k`` reviews until none is left."""
     while True:
         users = df["reviewerID"].to_numpy()
         items = df["asin"].to_numpy()
@@ -52,6 +64,7 @@ def kcore(df: pd.DataFrame, k: int = K) -> pd.DataFrame:
 
 
 def index_ids(df: pd.DataFrame):
+    """Replace user and product ids by integers; return the interactions and both id arrays."""
     user_ids, user_inv = np.unique(df["reviewerID"].to_numpy(), return_inverse=True)
     item_ids, item_inv = np.unique(df["asin"].to_numpy(), return_inverse=True)
     inter = pd.DataFrame(
@@ -67,6 +80,7 @@ def index_ids(df: pd.DataFrame):
 
 
 def build_items(meta: pd.DataFrame, item_ids: np.ndarray) -> pd.DataFrame:
+    """Build the product table (title, brand, text, image address), one row per ``item_idx``."""
     items = pd.DataFrame({"item_idx": np.arange(len(item_ids)), "asin": item_ids})
     items = items.merge(meta, on="asin", how="left")
     assert bool(items["title"].notna().all()), "some items have no metadata"
@@ -78,6 +92,7 @@ def build_items(meta: pd.DataFrame, item_ids: np.ndarray) -> pd.DataFrame:
 
 
 def save(inter: pd.DataFrame, items: pd.DataFrame, user_ids: np.ndarray) -> None:
+    """Write the three parquet files to ``OUT``."""
     OUT.mkdir(exist_ok=True)
     inter.to_parquet(OUT / "interactions.parquet", index=False)
     items.to_parquet(OUT / "items.parquet", index=False)
@@ -86,6 +101,7 @@ def save(inter: pd.DataFrame, items: pd.DataFrame, user_ids: np.ndarray) -> None
 
 
 def build() -> None:
+    """Run the whole pipeline and print the size of the result."""
     reviews = load_category_reviews(CATEGORY)
     meta = load_category_meta(CATEGORY)
     print(f"raw 5-core rows: {len(reviews)}")

@@ -1,3 +1,10 @@
+"""Check on a sample of 100 products that the image addresses still work.
+
+Usage::
+
+    python -m src.data.check_images
+"""
+
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -14,6 +21,7 @@ CATEGORY = "Luxury_Beauty"
 
 
 def check_url(url: str) -> bool:
+    """Return True if ``url`` answers with an image."""
     try:
         r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
         return r.status_code == 200 and r.headers.get("content-type", "").startswith(

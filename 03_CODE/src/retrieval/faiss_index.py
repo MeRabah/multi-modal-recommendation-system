@@ -39,6 +39,7 @@ class ItemIndex:
     """
 
     def __init__(self, vectors: np.ndarray, kind: str = "flat", m: int = 32, ef_search: int = 128) -> None:
+        """Build the index over the product vectors."""
         x = np.ascontiguousarray(vectors, dtype=np.float32)
         if kind == "flat":
             self.index = faiss.IndexFlatIP(x.shape[1])

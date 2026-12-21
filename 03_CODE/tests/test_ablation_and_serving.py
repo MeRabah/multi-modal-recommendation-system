@@ -45,11 +45,13 @@ def model(ev):
 
 
 def test_gini():
+    """Gini is 0 for equal exposure and high when one product takes all."""
     assert gini(np.ones(10)) == pytest.approx(0.0)
     assert gini(np.r_[np.zeros(99), 1]) == pytest.approx(0.99)
 
 
 def test_lists_agree_with_the_main_evaluation(ev, model):
+    """Recall computed from the top lists equals the main evaluation."""
     lists = recommend_lists(model.score, ev, 20)
     for row, u in enumerate(ev.users):
         assert not set(lists[row]) & set(ev.history[u])
@@ -59,6 +61,7 @@ def test_lists_agree_with_the_main_evaluation(ev, model):
 
 
 def test_popularity_shows_no_new_item(ev):
+    """Popularity shows few products, all of them known."""
     pop = Popularity().fit(ev.fit, ev.n_items)
     e = exposure_metrics(recommend_lists(pop.score, ev, 10), ev)
     counts = np.bincount(ev.fit["item_idx"], minlength=ev.n_items)
@@ -69,6 +72,7 @@ def test_popularity_shows_no_new_item(ev):
 
 
 def test_bootstrap_detects_only_real_differences():
+    """The interval excludes zero only when the models differ."""
     rng = np.random.default_rng(0)
     a = rng.random(300)
     b = paired_bootstrap(a + 0.1, a, n_boot=500)
@@ -78,6 +82,7 @@ def test_bootstrap_detects_only_real_differences():
 
 
 def test_late_fusion_averages_standardised_scores(ev):
+    """Late fusion is the mean of the standardised scores."""
     pop = LateFusion([Popularity()])
     pop.parts[0].fit(ev.fit, ev.n_items)
     s = pop.score(ev.users[:3])
@@ -110,6 +115,7 @@ print("ok")
 
 
 def test_exported_model_gives_the_same_lists_without_torch(ev, model, tmp_path):
+    """The exported model recommends the same products as the trained one."""
     np.savez(tmp_path / "model.npz", **model.serving_arrays())
     users = ev.users[:15]
     width = max(len(ev.history[u]) for u in users)
@@ -126,6 +132,7 @@ def test_exported_model_gives_the_same_lists_without_torch(ev, model, tmp_path):
 
 
 def test_merge_variants_keeps_one_product_and_one_review():
+    """Variants with the same reviews become one product."""
     import pandas as pd
 
     from src.data.merge_variants import merge, variant_groups

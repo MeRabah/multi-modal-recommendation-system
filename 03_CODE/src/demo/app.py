@@ -44,6 +44,7 @@ class DemoData:
     """
 
     def __init__(self, data: Path) -> None:
+        """Load the test users, the product table and the exported model."""
         self.ev = build_eval_set(load_split(data), "test")
         self.items = pd.read_parquet(data / "items.parquet").sort_values("item_idx").reset_index(drop=True)
         self.rec = Recommender(data / "serving" / "model.npz")
@@ -120,6 +121,7 @@ class Handler(BaseHTTPRequestHandler):
     """Serve the page and its JSON endpoints."""
 
     def __init__(self, data: DemoData, *args) -> None:
+        """Keep a reference to the data, then handle the request."""
         self.data = data
         super().__init__(*args)
 

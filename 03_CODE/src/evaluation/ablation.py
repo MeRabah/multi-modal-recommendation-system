@@ -80,6 +80,7 @@ class LateFusion:
     """
 
     def __init__(self, parts: list) -> None:
+        """Store the models whose scores are averaged."""
         self.parts = parts
 
     def fit(self, inter, n_items: int, n_users: int | None = None) -> "LateFusion":
@@ -208,6 +209,7 @@ def to_markdown(summary: dict, stage: str = "test") -> str:
     lines = ["| variant | overall R@20 | overall N@20 | warm R@20 | cold R@20 |", "|---|---|---|---|---|"]
     for name, r in part["variants"].items():
         def cell(s: str, m: str) -> str:
+            """Format the mean and standard deviation of one metric."""
             sd = f" ± {r['std'][s][m]:.4f}" if r["n_seeds"] > 1 else ""
             return f"{r['mean'][s][m]:.4f}{sd}"
 
