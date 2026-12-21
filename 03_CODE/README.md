@@ -12,15 +12,15 @@ which nobody has reviewed yet and which classical collaborative filtering can ne
 Python 3.13. From this folder:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Data (about 5 minutes): download `Luxury_Beauty_5.json.gz` and `meta_Luxury_Beauty.json.gz` from the
-[Amazon Review Data (2018) page](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/) into
-`raw_data/Luxury_Beauty/`, then:
+Data (about 5 minutes; the [source](https://nijianmo.github.io/amazon/index.html) is the Amazon Review
+Data 2018, category *Luxury Beauty*):
 
 ```bash
+python -m src.data.download_raw               # raw files, 15 MB
 python -m src.data.build_processed_dataset    # clean, 5-core, processed_data/*.parquet
 python -m src.data.time_split                 # train / val / test by date
 python -m src.data.download_images            # product pictures
@@ -59,42 +59,28 @@ python -m pytest tests
 The last model removes the ID embeddings. It ties with the one above on validation (0.073 vs 0.074);
 its advantage was only seen on test, so read it as a finding to confirm, not as a tuned result.
 
-## Folder Structure
+## Folder structure
 
 ```text
-mmrecsys/
-├── processed_data/ # ignored
-├── raw_data/ # ignored
+03_CODE/
 ├── README.md
-├── requirements.txt
+├── requirements.txt   # exact versions of every package
 ├── src/
-│   ├── data/        # cleaning, time split, pictures, variant merging
-│   ├── features/    # MiniLM and CLIP extraction
-│   ├── models/      # baselines, two-tower model, re-ranking
-│   ├── evaluation/  # metrics, ablations, figures of the report
-│   ├── retrieval/   # Faiss index
-│   ├── serving/     # model export, recommender without PyTorch
-│   └── demo/        # local web demo
+│   ├── data/          # download, cleaning, time split, pictures, variant merging
+│   ├── features/      # MiniLM and CLIP extraction
+│   ├── models/        # baselines, two-tower model, re-ranking
+│   ├── evaluation/    # metrics, ablations, figures of the report
+│   ├── retrieval/     # Faiss index
+│   ├── serving/       # model export, recommender without PyTorch
+│   └── demo/          # local web demo
+├── notebooks/         # .ipynb, with their outputs
 ├── tests/
-├── notebooks/
-├── venv/ # ignored
-├── .git/
-└── .gitignore
+├── raw_data/          # created by the scripts, not in Git
+├── processed_data/    # created by the scripts, not in Git
+└── results/           # created by the scripts, not in Git
 ```
 
-## Data
-
-The data used in this repo is the Amazon Review Data (2018); 1 categorie have been used:
-
-- Luxury Beauty (within the dataset limit + has the most usable rows.)
-
-**NOTE**: This repo uses the 5-core + the metadata datasets only.
-
-Please put the raw downloaded data in a seperate folder outside the `src` folder.
-
-### Datasets links:
-
-[Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/)
+The notebooks run on this computer or on Colab. On this computer, also install `notebook`.
 
 ## Time split and evaluation
 
