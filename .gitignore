@@ -14,6 +14,7 @@
 # Final archive and recorded video are delivered on the flash drive, not through Git
 *.rar
 *.mp4
+*.m4a
 dist/
 
 # Filled evaluations are private
