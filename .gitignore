@@ -15,3 +15,6 @@
 *.rar
 *.mp4
 dist/
+
+# Filled evaluations are private
+06_PEER_EVALUATION/member*_evaluation.pdf
