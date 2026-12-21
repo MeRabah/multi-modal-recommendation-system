@@ -1,0 +1,79 @@
+\documentclass[11pt]{article}
+\input{../01_REPORT/preamble}
+\hypersetup{pdftitle={P18 User manual},pdfauthor={Rabah Messai, Souhil Cheurfi}}
+\begin{document}\sloppy
+\coverpage{User manual}{}
+
+\section{What you need}
+\begin{itemize}
+\item A computer with macOS, Linux or Windows, 8\,GB of memory and 5\,GB of free space.
+\item Python 3.13.
+\item An internet connection for the installation and the first data preparation. The demo then works offline.
+\end{itemize}
+Open a terminal in the folder \texttt{03\_CODE}. Every command below must be run from there.
+
+\section{Installation}
+\begin{lstlisting}
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+\end{lstlisting}
+
+\section{Prepare the data (once)}
+Download \texttt{Luxury\_Beauty\_5.json.gz} and \texttt{meta\_Luxury\_Beauty.json.gz} and put them in \texttt{raw\_data/Luxury\_Beauty/}. The addresses are in \texttt{05\_DATASETS/dataset\_links.md}. Then run:
+\begin{lstlisting}
+python -m src.data.build_processed_dataset
+python -m src.data.time_split
+python -m src.data.download_images
+python -m src.features.extract_features
+\end{lstlisting}
+
+\section{Start the demo}
+\begin{lstlisting}
+python -m src.serving.export       # once, about 15 seconds
+python -m src.demo.app
+\end{lstlisting}
+Open \url{http://localhost:8000} in a browser. Press Ctrl+C in the terminal to stop.
+
+\subsection{Known user}
+\begin{center}\includegraphics[width=0.8\textwidth]{../07_EXTRA/screenshots/demo_known_user.png}\end{center}
+Choose a user in the list or press \emph{Random user}. The first row is what the user bought before October 2017. Below, the left list comes from BPR-MF, which only knows purchases, and the right list from our model.
+\begin{itemize}
+\item \textbf{Bought later}: the user really bought this product in the hidden test period.
+\item \textbf{New product}: nobody had reviewed this product when the model was trained.
+\item \textbf{Close to}: the product of the history whose content is the most similar.
+\item \textbf{Coloured bar}: weight of the description, the picture and the title for this product. Move the mouse over it to read the percentages.
+\end{itemize}
+
+\subsection{New visitor}
+\begin{center}\includegraphics[width=0.8\textwidth]{../07_EXTRA/screenshots/demo_new_visitor.png}\end{center}
+Type a word such as \emph{shampoo}, click on a few products to add them to your picks, then press \emph{Recommend}. \emph{Clear} starts again.
+
+\subsection{Similar products}
+Search for a product and click on it. The page shows its twelve nearest neighbours in the space learned from text and pictures.
+
+\subsection{Links for a presentation}
+These addresses open an example directly:
+\begin{lstlisting}
+http://localhost:8000/#known=1248
+http://localhost:8000/#visitor=0,12
+http://localhost:8000/#similar=0
+\end{lstlisting}
+
+\section{Evaluate the models}
+\begin{lstlisting}
+python -m src.evaluation.evaluate --model bpr --stage test       # one model
+python -m src.evaluation.ablation                                # all, about 10 minutes
+python -m pytest tests                                           # checks
+\end{lstlisting}
+Results are written in \texttt{03\_CODE/results/}. Use \texttt{-{}-jobs 2} with the second command if the computer becomes slow.
+
+\section{If something goes wrong}
+\begin{description}[style=nextline]
+\item[``no exported model'']Run \texttt{python -m src.serving.export} first.
+\item[``Address already in use'']Another program uses the port. Run \texttt{python -m src.demo.app -{}-port 8001} and open that port.
+\item[Pictures are missing]Run \texttt{python -m src.data.download\_images}. Without the files, the demo loads pictures from the internet.
+\item[Python stops without a message on macOS]A script imported PyTorch and Faiss together. Keep them in separate programs, as the project does.
+\item[\texttt{No module named src}]The command was not run from \texttt{03\_CODE}.
+\end{description}
+\end{document}

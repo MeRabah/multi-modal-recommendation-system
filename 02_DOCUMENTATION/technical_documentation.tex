@@ -1,0 +1,170 @@
+\documentclass[11pt]{article}
+\input{../01_REPORT/preamble}
+\graphicspath{{architecture_diagrams/}{../01_REPORT/figures/}}
+\makeatletter\def\input@path{{../01_REPORT/}}\makeatother
+\hypersetup{pdftitle={P18 Technical documentation},pdfauthor={Rabah Messai, Souhil Cheurfi}}
+\begin{document}\sloppy
+\coverpage{Technical documentation}{}
+\tableofcontents\newpage
+
+\section{Overview}
+The system turns the raw Amazon files into recommendation lists in five stages: clean the data, split it by date, extract features, train and evaluate models, then serve one model in a web demo. Each stage is a Python module that reads files and writes files, so any stage can be run again alone. This document explains how the stages work and why we made each choice. The scientific discussion of the results is in the final report; the commands are in the user manual and in \texttt{03\_CODE/README.md}.
+
+\begin{figure}[h]\centering\includegraphics[width=0.95\textwidth]{pipeline}
+\caption{Pipeline. Blue: preparation and training. Green: evaluation and serving. Grey: data.}\end{figure}
+
+\subsection{Code map}
+\begin{center}\small
+\begin{tabular}{@{}lp{10.2cm}@{}}\toprule
+Module (\texttt{src/}) & Role\\\midrule
+\texttt{data/dataset\_loader.py} & read the raw \texttt{.json.gz} files, build the text of a product\\
+\texttt{data/build\_processed\_dataset.py} & cleaning, 5-core filter, numeric identifiers\\
+\texttt{data/time\_split.py} & split by date, flags for new products\\
+\texttt{data/download\_images.py} & pictures, reduced to 256 pixels at most\\
+\texttt{data/merge\_variants.py} & one product per group of variants (robustness check)\\
+\texttt{features/extract\_features.py} & MiniLM and CLIP vectors\\
+\texttt{models/} & Popularity, Item-kNN, BPR-MF, content kNN, two-tower, re-ranking\\
+\texttt{evaluation/evaluate.py} & Recall@$K$, nDCG@$K$; the protocol shared by every model\\
+\texttt{evaluation/beyond\_accuracy.py} & coverage, Gini, popularity, bootstrap\\
+\texttt{evaluation/ablation.py} & all variants, several seeds in parallel\\
+\texttt{evaluation/report\_assets.py} & figures and tables of the report\\
+\texttt{serving/export.py} & train the final model and save it as NumPy arrays\\
+\texttt{serving/recommender.py} & recommend and explain, without PyTorch\\
+\texttt{retrieval/faiss\_index.py} & exact and HNSW indexes, speed benchmark\\
+\texttt{demo/} & local web server and page\\\bottomrule
+\end{tabular}\end{center}
+
+\section{Data pipeline}
+\subsection{Source and cleaning}
+We use two files of the \emph{Luxury Beauty} category: \texttt{Luxury\_Beauty\_5.json.gz} (reviews) and \texttt{meta\_Luxury\_Beauty.json.gz} (products). The steps are applied in this order:
+\begin{enumerate}
+\item Remove products without text or without picture address.
+\item Sort by date and keep the first review of each (user, product) pair.
+\item Remove four products whose picture is an advertising banner.
+\item Apply the 5-core filter in a loop, because removing a product can bring a user below five reviews, and conversely.
+\item Give consecutive numbers to users and products (\texttt{user\_idx}, \texttt{item\_idx}).
+\end{enumerate}
+The third step comes before the filter, otherwise some users could end with fewer than five reviews. The result has 18\,559 interactions, 1\,833 users and 838 products.
+
+\subsection{Files}
+\begin{center}\small
+\begin{tabular}{@{}lp{9.6cm}@{}}\toprule
+File in \texttt{processed\_data/} & Content\\\midrule
+\texttt{interactions.parquet} & \texttt{user\_idx}, \texttt{item\_idx}, \texttt{rating}, \texttt{timestamp}\\
+\texttt{items.parquet} & \texttt{item\_idx}, \texttt{asin}, \texttt{title}, \texttt{brand}, \texttt{text}, \texttt{image\_url}\\
+\texttt{splits/\{train,val,test\}.parquet} & the three parts, same columns as the interactions\\
+\texttt{splits/item\_flags.parquet} & part where each product first appears; \texttt{cold\_val}, \texttt{cold\_test}\\
+\texttt{images/\{item\_idx\}.jpg} & product pictures\\
+\texttt{features/*.npy} & one row per product, in the order of \texttt{item\_idx}\\
+\texttt{serving/model.npz} & the exported model\\\bottomrule
+\end{tabular}\end{center}
+None of these files is stored in Git. They are rebuilt by the scripts.
+
+\subsection{Split by date}
+The review dates have a precision of one day. We cut at the dates that leave about 80\,\% and 90\,\% of the interactions behind, and all the reviews of one day stay together. The real shares are 80.0, 10.0 and 10.0\,\%. The cut-off days are 7 June and 29 September 2017.
+
+\emph{Why by date?} A random split would train on reviews written after the ones we try to predict. It would also hide the cold-start problem, because every product would have some reviews in training.
+
+\subsection{Feature extraction}
+The text of a product is its title, brand, features and description without HTML tags. MiniLM turns it into 384 numbers (mean of the token vectors). CLIP turns the picture and the title into 512 numbers each. All vectors are normalised and saved in \texttt{float32}. This takes a few minutes on a processor and only runs once. A Boolean file records which products have a usable picture; here all 838 do.
+
+\section{Models}
+\subsection{Common interface}
+Every model has two methods. \texttt{fit(inter, n\_items, n\_users)} trains on the given interactions. \texttt{score(users)} returns one row per user and one column per product. The evaluation code only knows \texttt{score}; it removes past purchases and sorts. All models thus go through exactly the same code, which prevents unfair comparisons.
+
+\subsection{Architecture of the two-tower model}
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{model}
+\caption{Two-tower model, and content tower when the orange parts are removed.}\end{figure}
+
+The class \texttt{TwoTower} covers both versions through the option \texttt{use\_ids}. The item vector concatenates the normalised content (64), the ID embedding (64) and the bias (1). The user vector is built in the same order. The score is therefore a plain dot product, and vectors can be computed in advance. For a new product the ID block and the bias are zero.
+
+Two implementation details matter:
+\begin{itemize}
+\item \textbf{Leave-one-out history.} During training the target is subtracted from the mean of the history. The sum over all users is one sparse matrix product, so the subtraction costs nothing.
+\item \textbf{All item vectors at each step.} With 838 products, computing every item vector for each batch is cheap. It allows the full softmax and avoids choosing how to sample negatives.
+\end{itemize}
+
+\subsection{Hyper-parameters}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+Model & Setting & Tried on validation\\\midrule
+Item-kNN & 50 neighbours, shrinkage 50 & \{20, 50, 100, all\} $\times$ \{0, 10, 50\}\\
+BPR-MF & 64 dimensions, L2 0.03, & \{32, 64\}, L2 $10^{-4}$ to 0.1,\\
+& Adam $10^{-3}$, 40 epochs & 10 to 100 epochs, \{$10^{-3}$, $5\cdot10^{-3}$\}\\
+Two-tower & 64 dimensions, $\tau=0.1$, L2 0.05, & linear or MLP projections, residual\\
+& ID dropout 0.3, feature dropout 0.1, & projections, content bias, alignment\\
+& AdamW $3\cdot10^{-3}$, cosine decay, & loss, higher temperatures\\
+& 20 epochs, batches of 512 & \\
+Re-ranking & $\alpha=2$ & \{0, 0.5, 1, 2, 3, 4\}\\\bottomrule
+\end{tabular}\end{center}
+The content tower uses the values of the two-tower model without new tuning.
+
+\subsection{Re-ranking}
+\texttt{models/rerank.py} sorts the known products of each user by the sum of two standardised scores, then hands them the same set of score values in the new order. The position of new products cannot change; a test checks it. A simple sum of the scores was rejected because it moved new products down, almost out of the lists.
+
+\section{Evaluation}
+\subsection{Protocol}
+For the \texttt{val} stage, models are trained on \texttt{train}; for the \texttt{test} stage, on \texttt{train} and \texttt{val}. All settings come from \texttt{val}. All products are ranked, except the past purchases of the user. Results are given for all products, known products and new products. Models that use randomness run with seeds 0, 1 and 2.
+
+\subsection{Results}
+\begin{table}[h]\centering\caption{Test results (R = Recall, N = nDCG), mean and standard deviation over three seeds.}
+\wide{\input{tables/main_test}}\end{table}
+\begin{table}[h]\centering\caption{Ablation by modality on test.}
+\wide{\input{tables/modalities_test}}\end{table}
+RMSE and MAE do not apply, because the models rank products and do not predict ratings.
+
+\emph{Two-tower + BPR} was chosen on validation. \emph{Content tower + BPR} ties with it on validation and is better on test; the demo uses it because it is simpler and handles visitors without an account. The report explains why this advantage still has to be confirmed.
+
+\subsection{Exposure}
+\texttt{beyond\_accuracy.py} reads the top-20 lists of all test users and measures who gets shown. BPR-MF shows 39\,\% of the catalogue and recommends products twice as popular as the ones users really choose (75 interactions on average against 36). The content tower alone shows 83\,\%, and 55\,\% after re-ranking.
+\begin{table}[h]\centering\small\caption{Exposure in the top-20 lists (test).}
+\input{tables/exposure}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=0.7\textwidth]{results}
+\caption{Recall@20 on known and new products.}\end{figure}
+
+\subsection{Tests}
+The folder \texttt{tests/} contains 26 tests that run on small synthetic data in under a minute. They check the metrics against values computed by hand, the absence of future data in the split, the neutral effect of re-ranking on new products, the equality of the gate weights to one in total, the agreement between the PyTorch model and its exported version, and the merging of variants.
+
+\section{Serving}
+\subsection{Separation between training and serving}
+PyTorch and Faiss each load their own copy of the OpenMP library. On macOS, importing both in one process ends in a crash without message. We therefore separate the two worlds: \texttt{export.py} trains with PyTorch and writes plain arrays; \texttt{recommender.py} reads them and uses only NumPy and Faiss. As a side benefit, the demo starts in a few seconds.
+
+\subsection{Retrieval}
+\texttt{ItemIndex} offers an exact index and an HNSW graph (32 links per node, 128 candidates per search).
+\begin{table}[h]\centering\small\caption{Speed with one thread on an Apple laptop. Larger catalogues are simulated.}
+\input{tables/faiss}\end{table}
+With 838 products the exact index is the right choice, and the demo uses it. HNSW becomes useful beyond about 10\,000 products.
+
+\subsection{Demo server}
+The server uses only the standard library of Python, so nothing else has to be installed on the presentation machine. It listens on the local machine only.
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}\toprule
+Address & Answer\\\midrule
+\texttt{/api/users} & test users that can be selected\\
+\texttt{/api/user?user=1248\&k=10} & history, BPR-MF list and multi-modal list\\
+\texttt{/api/visitor?items=0,12\&k=12} & list for a visitor who likes products 0 and 12\\
+\texttt{/api/similar?item=0\&k=12} & nearest products\\
+\texttt{/api/search?q=shampoo} & products by words of the title\\\bottomrule
+\end{tabular}\end{center}
+
+\section{Difficulties and solutions}
+\begin{description}[style=nextline]
+\item[Sparsity.] 98.8\,\% of the matrix is empty. Free user and product vectors overfit: the ablation shows that removing them raises the test Recall@20 from 0.074 to 0.115 before re-ranking. The collaborative signal comes from a separate BPR-MF model instead.
+\item[Cold start.] 56\,\% of the test interactions concern new products. Only the content can rank them, which decided the architecture.
+\item[Unstable training.] With a constant learning rate, the validation score moved strongly between epochs, and early results that looked excellent were noise. The cosine decay and three seeds per setting solved this.
+\item[Combining two models.] Adding BPR-MF scores pushed new products out. The re-ranking with fixed positions solved this.
+\item[An advantage created by the data.] The 5-core filter guarantees that a new product will receive reviews. A constant bonus for new products would therefore inflate the scores without any intelligence. We measured the effect and use no such bonus.
+\item[Copied reviews.] Variants of one product share their reviews in the raw data. \texttt{merge\_variants.py} finds groups whose reviews overlap by at least 50\,\% (Jaccard index on user and date). On test, the conclusions are the same after merging.
+\item[Sensitivity to the cut-off date.] After merging, the validation cut moves by 19 days and turns a line of new best-sellers into known products; popularity methods then win on validation. Conclusions should therefore be checked on several cut-off dates.
+\item[Scalability.] Training takes about 10 seconds per model on a laptop. The full softmax grows with the catalogue; beyond some tens of thousands of products, sampled negatives would be needed.
+\end{description}
+
+\section{Reproducibility}
+\begin{itemize}
+\item \texttt{requirements.txt} lists the exact version of every package (Python 3.13).
+\item All random generators receive a seed; on the same machine two runs give the same result. On another machine the last digits may differ.
+\item No result is typed by hand: \texttt{report\_assets.py} writes the tables from the result files.
+\item The Git history contains the commits of both members and no data.
+\end{itemize}
+The use of a language model is declared in the section ``Tools used'' of the report. It also covers this document.
+\end{document}
