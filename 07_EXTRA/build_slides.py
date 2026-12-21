@@ -1,4 +1,4 @@
-"""Build the defense slides: ``presentation.pptx`` and a matching ``presentation.pdf``.
+"""Build the defense slides in ``04_DEFENSE``: ``presentation.pptx`` and ``presentation.pdf``.
 
 Every slide is described once, as boxes in inches on a 13.33 x 7.5 page. One
 writer turns the boxes into an editable PowerPoint file; the other writes the
@@ -6,7 +6,7 @@ same boxes as HTML, which Chrome prints to PDF.
 
 Needs ``python-pptx`` (not part of the project requirements) and Google Chrome::
 
-    03_CODE/.venv/bin/python 04_DEFENSE/build_slides.py
+    03_CODE/.venv/bin/python 07_EXTRA/build_slides.py
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "04_DEFENSE"
 FIG = ROOT / "01_REPORT" / "figures"
 ARCH = ROOT / "02_DOCUMENTATION" / "architecture_diagrams"
 SHOTS = ROOT / "07_EXTRA" / "screenshots"
@@ -239,6 +239,6 @@ def write_pdf(path: Path) -> None:
 
 
 if __name__ == "__main__":
-    write_pptx(HERE / "presentation.pptx")
-    write_pdf(HERE / "presentation.pdf")
-    print(f"{len(SLIDES)} slides written in {HERE}")
+    write_pptx(OUT / "presentation.pptx")
+    write_pdf(OUT / "presentation.pdf")
+    print(f"{len(SLIDES)} slides written in {OUT}")
