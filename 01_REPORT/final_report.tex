@@ -1,0 +1,321 @@
+\documentclass[11pt]{article}
+\input{preamble}
+\graphicspath{{figures/}{../02_DOCUMENTATION/architecture_diagrams/}}
+\hypersetup{pdftitle={Multi-modal Recommendation with Text and Images},pdfauthor={Rabah Messai, Souhil Cheurfi}}
+\begin{document}
+\coverpage{Final report}{\begin{tabular}{p{6cm}p{6cm}}Signature (R.\ Messai):&Signature (S.\ Cheurfi):\\[1.6cm]\end{tabular}\par\vspace{1cm}}
+
+\begin{abstract}
+\noindent Collaborative filtering learns from past purchases, so it cannot recommend a product that nobody has bought yet. We study this problem on the Amazon \emph{Luxury Beauty} data, where 56\,\% of the interactions in our test period concern products that did not exist in the training period. We build a two-tower model that describes each product by its text (MiniLM) and its picture (CLIP), fuses them with a learned gate, and re-ranks known products with a collaborative model (BPR-MF). With a split by date and a full ranking of the catalogue, the version chosen on validation reaches a Recall@20 of 0.108 on test, against 0.082 for BPR-MF, the best classical baseline, and it finds new products (0.065) where every collaborative model scores zero. The ablation study brings two further lessons. First, text and image are complementary for new products: together they reach 0.086, against 0.064 for text and 0.054 for images. Second, the user and product ID embeddings of our two-tower model \emph{hurt} it: without them, the same model with re-ranking reaches 0.131. This last gain was visible on test but not on validation, so we present it as a finding to confirm. We also report a flaw of the raw data (product variants that share the same reviews), show that the test conclusions survive its correction, and discuss popularity bias, scalability and ethics.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+\subsection{Problem}
+An online shop cannot show its whole catalogue, so it must choose a few products for each visitor. The usual tool is collaborative filtering: people who bought the same products in the past will probably like the same products in the future~\cite{sarwar2001,koren2009}. This works well for products that already have many buyers. It fails completely for a product that arrived yesterday. It has no buyers, therefore no collaborative signal, therefore it is never recommended, therefore it gets few buyers. This is the \emph{item cold-start} problem~\cite{schein2002}.
+
+A person has no such difficulty. In front of a new perfume, a customer reads its description and looks at its bottle. A \emph{multi-modal} recommender tries to do the same: it uses the text and the picture of a product next to the purchase history.
+
+\subsection{Motivation}
+The problem is not marginal. In the data we use, new products make up 58 of the 838 products at the end of the training period, but they receive 1\,047 of the 1\,855 interactions of the following year (56\,\%). A model that ignores them gives up more than half of the future purchases before it starts.
+
+\subsection{Objectives}
+The project brief asks to fuse text and images with a collaborative signal, to measure the benefit for cold-start products, and to compare fusion strategies. We turned this into four questions:
+
+\begin{enumerate}
+\item Can a multi-modal model recommend new products, and how well?
+\item Can it do so without losing accuracy on known products, where collaborative filtering is strong?
+\item What does each part bring: text, image, collaborative signal, and the way they are fused?
+\item What does the model put in front of people: does it amplify popular products, and who is left out?
+\end{enumerate}
+
+\subsection{Contributions and outline}
+We deliver a complete and tested pipeline, from the raw files to a web demo; five classical baselines and a two-tower model evaluated with one strict protocol; an ablation study of 16 variants; an analysis of exposure and popularity bias; and two extensions beyond the required work, namely fast retrieval with Faiss and an interactive demo that explains its recommendations. Section~\ref{sec:sota} reviews existing approaches. Section~\ref{sec:method} describes the data, the models and the protocol. Section~\ref{sec:results} gives the results, which Section~\ref{sec:discussion} discusses.
+
+\section{State of the art}\label{sec:sota}
+
+\paragraph{Collaborative filtering.} Item-based nearest neighbours~\cite{sarwar2001} recommend products whose buyers overlap with those of the user's past products. Matrix factorisation~\cite{koren2009} represents users and items by vectors whose dot product predicts the preference. For implicit feedback (we see purchases, not dislikes), Bayesian Personalised Ranking (BPR)~\cite{rendle2009} trains these vectors so that a purchased item scores above a random one. LightGCN~\cite{he2020} propagates the vectors on the user--item graph. These models remain hard to beat: Ferrari Dacrema et al.~\cite{dacrema2019} showed that many neural recommenders do not outperform well-tuned simple baselines. This is why we tune our baselines on the same validation data as our model.
+
+\paragraph{Content and multi-modal recommendation.} VBPR~\cite{hemcauley2016} adds visual features, extracted by a pre-trained network, to the BPR score, and shows a benefit for items with few interactions. MMGCN~\cite{wei2019} builds one user--item graph per modality. FREEDOM~\cite{zhou2023} links items that look or read alike in a fixed item--item graph. These models still learn a free vector for every item, so an item that was never seen in training has a weak or random representation.
+
+\paragraph{Cold start.} Schein et al.~\cite{schein2002} introduced a now standard way to evaluate it: score the items that have no training interactions. DropoutNet~\cite{volkovs2017} proposes a simple remedy that we reuse. During training, it hides the collaborative part of random items, which forces the model to rank from content alone, exactly as it will have to do for a new item.
+
+\paragraph{Two-tower models.} Large platforms separate \emph{retrieval} from ranking~\cite{covington2016}. A two-tower model~\cite{yi2019} computes a user vector and an item vector independently, and their dot product is the score. Item vectors can be computed in advance and searched with an approximate nearest-neighbour index such as HNSW~\cite{malkov2020} in the Faiss library~\cite{johnson2021}. When the item tower reads text and images, a new product can enter the index as soon as it has a page.
+
+\paragraph{Pre-trained encoders.} Sentence-BERT~\cite{reimers2019} showed how to obtain sentence vectors that can be compared with a cosine; we use a small model of this family based on MiniLM~\cite{wang2020}. CLIP~\cite{radford2021} trains an image encoder (here a Vision Transformer~\cite{dosovitskiy2021}) and a text encoder together on image--caption pairs, so that a picture and its description get close vectors.
+
+\paragraph{Fusion.} \emph{Early} fusion concatenates the features before the model. \emph{Late} fusion combines the scores of one model per modality. Intermediate solutions learn how much to trust each modality: the Gated Multimodal Unit~\cite{arevalo2017} computes such weights for each example. Our model uses this last idea, and Section~\ref{sec:fusion} compares it with the others.
+
+\section{Methodology}\label{sec:method}
+
+\subsection{Dataset}
+We use the \emph{Luxury Beauty} category of the Amazon Review Data (2018)~\cite{ni2019}: perfumes, make-up, skin and hair care. It provides reviews with a date, product titles, descriptions and picture addresses. It is also small enough to run every experiment several times on a laptop. A review is treated as a positive interaction whatever its rating, because we model what people choose to buy; Section~\ref{sec:limits} returns to this choice.
+
+The cleaning steps are: (i)~keep products with both a text and a picture; (ii)~keep one review per user and product, the oldest; (iii)~remove four products whose picture is an advertising banner; (iv)~apply a \emph{5-core} filter, repeated until every user and every product has at least five reviews. Table~\ref{tab:data} describes the result.
+
+\begin{table}[h]\centering\small
+\caption{The dataset after cleaning, and its split by date.}\label{tab:data}
+\begin{tabular}{@{}lr@{\hskip 1.6cm}lrrr@{}}\toprule
+\multicolumn{2}{c}{Whole dataset} & & Train & Validation & Test\\\cmidrule(r{1.2cm}){1-2}\cmidrule{3-6}
+Users & 1\,833 & Interactions & 14\,853 & 1\,851 & 1\,855\\
+Products & 838 & Users & 1\,785 & 686 & 751\\
+Interactions & 18\,559 & Products & 745 & 202 & 289\\
+Empty cells of the matrix & 98.8\,\% & New products & -- & 35 & 58\\
+Mean interactions per user & 10.1 & Last day & 7 Jun.\ 2017 & 29 Sep.\ 2017 & 24 Sep.\ 2018\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]\centering\includegraphics[width=\textwidth]{dataset}
+\caption{Left: number of reviews of each product. Right: reviews over time and the three parts of the split.}\label{fig:data}\end{figure}
+
+\paragraph{Sparsity and popularity.} The matrix is 98.8\,\% empty and the median user has eight interactions. The distribution over products has a long tail (Figure~\ref{fig:data}, left): the 10\,\% most popular products receive 39\,\% of the reviews.
+
+\paragraph{A flaw of the raw data.}\label{par:variants} While preparing the popularity analysis we noticed that the eight most reviewed products are eight shades of the same nail polish, and that they have nearly the same 440 reviews. In the 2018 data, a review of one variant is copied to the other variants of the product. These eight products carry 18.7\,\% of all interactions. One purchase thus counts eight times, and suggesting the ``right'' polish yields several hits at once. We kept the standard dataset for the main results, so that they stay comparable with the rest of our work, and we repeat the main comparison on a corrected version in Section~\ref{sec:merged}.
+
+\subsection{Features}
+The features are extracted once and never trained (Table~\ref{tab:features}). Freezing the encoders is reasonable for 838 products: fine-tuning a network with millions of parameters on so few examples would mostly memorise them. All vectors are normalised to length one.
+
+\begin{table}[h]\centering\small
+\caption{Frozen product features.}\label{tab:features}
+\begin{tabular}{@{}llll@{}}\toprule
+Feature & Encoder & Input & Size\\\midrule
+Text & all-MiniLM-L6-v2 & title, brand, features and description & 384\\
+Image & CLIP ViT-B/16, image encoder & product picture & 512\\
+Title & CLIP ViT-B/16, text encoder & title & 512\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baselines}
+\begin{itemize}
+\item \textbf{Popularity}: the products with the most interactions, the same for everybody.
+\item \textbf{Item-kNN}~\cite{sarwar2001}: cosine between products on the user vectors, with 50 neighbours and a shrinkage of 50.
+\item \textbf{BPR-MF}~\cite{rendle2009}: 64 dimensions, L2 weight 0.03, 40 epochs of Adam with learning rate $10^{-3}$.
+\item \textbf{Text kNN} and \textbf{Image kNN}: cosine between a product and the mean feature vector of the user's history. These have no training, but they can rank new products.
+\end{itemize}
+Their settings were chosen on the validation part with a grid search (neighbours $\times$ shrinkage for Item-kNN; dimension $\times$ L2 $\times$ epochs $\times$ learning rate for BPR-MF).
+
+\subsection{The two-tower model}\label{sec:model}
+\begin{figure}[t]\centering\includegraphics[width=\textwidth]{model}
+\caption{Architecture. The item tower fuses the frozen features; the user tower pools the content of the past products. The dashed ID parts exist in the two-tower model and are removed in the \emph{content tower}. BPR-MF only re-orders known products.}\label{fig:model}\end{figure}
+
+\paragraph{Item tower.} Each feature $x_m(i)$ of product $i$ goes through its own linear projection $f_m$ to 64 dimensions. A gate reads all the features and gives one weight per modality, and the content vector is the weighted sum:
+\begin{equation}
+g(i)=\operatorname{softmax}\!\big(W\,[x_{\text{text}}(i);x_{\text{image}}(i);x_{\text{title}}(i)]\big),\qquad
+c(i)=\sum_m g_m(i)\,f_m\big(x_m(i)\big).
+\end{equation}
+The gate depends on the product: the model may rely on the picture for a lipstick and on the text for a cream.
+
+\paragraph{User tower.} A user is described by what they bought, through the mean content vector of their history $H_u$, followed by a linear layer. During training the target product is left out of the mean, otherwise the model could simply recognise it. The two-tower model also has a learned user vector $a_u$ in this space:
+\begin{equation}
+q_u=W_h\,\frac{1}{|H_u|}\sum_{j\in H_u}c(j)+a_u .
+\end{equation}
+
+\paragraph{Score.} With a temperature $\tau=0.1$, ID vectors $p_u$ and $e_i$ and a product bias $b_i$,
+\begin{equation}\label{eq:score}
+s(u,i)=\frac{\cos\big(q_u,c(i)\big)}{\tau}+k(i)\,\big(p_u^\top e_i+b_i\big).
+\end{equation}
+The switch $k(i)$ is 0 for a new product, which is then ranked by its content only.
+
+\paragraph{ID dropout.} During training $k(i)$ is also set to 0 at random for 30\,\% of the products at each step~\cite{volkovs2017}. The content term must therefore be able to rank alone, and the scores of new and known products stay on a comparable scale.
+
+\paragraph{Loss and optimiser.} The catalogue is small, so we use the full softmax over all known products instead of sampled negatives:
+\begin{equation}
+\mathcal L=-\log\frac{e^{s(u,i)}}{\sum_{j\ \text{known}}e^{s(u,j)}}+\lambda\big(\lVert p_u\rVert^2+\overline{\lVert e\rVert^2}\big),\qquad\lambda=0.05 .
+\end{equation}
+We train with AdamW for 20 epochs, with batches of 512 and a learning rate of $3\times10^{-3}$ that decays to zero along a cosine. The decay matters: with a constant rate, results changed a lot from one epoch to the next.
+
+\paragraph{Re-ranking known products with BPR-MF.} On known products BPR-MF is stronger than the content score. Adding both scores looks natural but fails: known products then get higher scores than new ones and push them out of the list. We instead re-order known products \emph{among themselves}. For each user they are sorted by
+\begin{equation}
+z\big(s(u,i)\big)+\alpha\,z\big(s_{\text{BPR}}(u,i)\big),\qquad\alpha=2,
+\end{equation}
+where $z$ standardises over the known products, and they receive the same set of score values as before. New products therefore keep exactly the position they had. We write ``+\,BPR'' for a model with this step.
+
+\paragraph{Content tower.} The ablation study led us to a simpler variant without any ID vector: $a_u$, $p_u$, $e_i$ and $b_i$ are removed. The collaborative signal then enters only through the training pairs and the re-ranking. We call it the \emph{content tower}.
+
+\subsection{Evaluation protocol}\label{sec:protocol}
+\paragraph{Split by date.} The oldest 80\,\% of the interactions form the training part, the next 10\,\% the validation part and the last 10\,\% the test part. A random split would let the model learn from the future. For the test, models are fitted again on training and validation data together, with the settings chosen on validation.
+
+\paragraph{Ranking.} Every product the user has not bought yet is a candidate. We do not sample candidates, because metrics on sampled candidates can order models wrongly~\cite{krichene2020}. The 732 test users with a history are evaluated; 19 users without history are counted but not scored.
+
+\paragraph{Metrics.} Recall@$K$ is the share of a user's future products found in the first $K$ positions. nDCG@$K$ also rewards placing them near the top. We give them for \textbf{all} products, for \textbf{known} products only (422 users) and for \textbf{new} products only (544 users). In the last two cases the ranking still contains all products; only the set of expected products changes. We do not report RMSE or MAE, since no model predicts a rating.
+
+\paragraph{Exposure.} For the top-20 lists we also measure the \emph{coverage} (share of the catalogue shown to someone), the \emph{Gini} index of the exposure (0: all products shown equally; 1: one product takes everything), the mean popularity of the recommended products, and the share of positions given to new products.
+
+\paragraph{Uncertainty.} Models with randomness are trained with three seeds; tables show the mean and the standard deviation. To compare two models we also use a paired bootstrap over users (10\,000 resamples) and give the 95\,\% interval of the difference.
+
+\section{Results}\label{sec:results}
+
+\subsection{Main comparison}
+\begin{table}[h]\centering\caption{Test results (R = Recall, N = nDCG). Best value of each column in bold.}\label{tab:main}
+\wide{\input{tables/main_test}}\end{table}
+
+\begin{figure}[h]\centering\includegraphics[width=0.82\textwidth]{results}
+\caption{Recall@20 on known and new products. Lines show the standard deviation over three seeds.}\label{fig:results}\end{figure}
+
+Table~\ref{tab:main} and Figure~\ref{fig:results} answer the first two questions.
+
+\textbf{Collaborative models never find a new product.} Their recall on new products is exactly zero. This is not a matter of tuning: these products have no signal for them. BPR-MF is the best of them on known products (0.191).
+
+\textbf{Content without learning is weak.} Text kNN reaches 0.035 on new products and Image kNN 0.012. Frozen similarity finds products that look or read alike, which is not the same as products that the same person buys.
+
+\textbf{The two-tower model learns this difference.} It reaches 0.065 on new products, almost twice Text kNN. On known products, however, it is far below BPR-MF (0.084 against 0.191), and its overall recall is not better than BPR-MF (0.074 against 0.082).
+
+\textbf{Re-ranking repairs known products.} \emph{Two-tower + BPR} is the version we had selected on validation. It improves the overall recall to 0.108, a gain of 0.025 over BPR-MF with a 95\,\% interval of $[0.014, 0.037]$. It remains slightly below BPR-MF on known products, partly because about 10\,\% of its positions go to new products.
+
+\textbf{The simplest version is the best on test.} The \emph{content tower + BPR} reaches 0.131 overall, matches BPR-MF on known products (0.189 against 0.191, a difference the bootstrap cannot separate from zero) and has the best recall on new products (0.084).
+
+\paragraph{How far can we trust this last line?} On validation the two versions are tied: 0.074 for \emph{two-tower + BPR} and 0.073 for the \emph{content tower + BPR} (Table~\ref{tab:val}). A strict selection on validation could not have separated them, and we built the second one after seeing the ablation results on test. Its advantage on test is significant for the users we have ($+0.023$, interval $[0.012, 0.035]$), but it should be confirmed on another period or category. We keep both lines, and the claims of this report that do not depend on this choice are the ones of \emph{two-tower + BPR}.
+
+\begin{table}[h]\centering\caption{The same models on the validation part, where the settings were chosen.}\label{tab:val}
+\wide{\input{tables/main_val}}\end{table}
+
+\subsection{Ablation: what does each modality bring?}
+\begin{table}[h]\centering\caption{Test results by modality. Top: content only. Middle: with ID embeddings. Bottom: content tower with BPR re-ranking.}\label{tab:modal}
+\wide{\input{tables/modalities_test}}\end{table}
+
+\begin{figure}[h]\centering\includegraphics[width=0.82\textwidth]{modalities}
+\caption{The ablation required by the brief: text, image, both, and both with a collaborative signal, given by ID embeddings or by re-ranking.}\label{fig:modal}\end{figure}
+
+Table~\ref{tab:modal} removes one part at a time. All variants keep the settings of the full model; none was tuned again.
+
+\textbf{Text is better than images, and both are better than either.} With text alone the learned model reaches 0.109 overall, with images alone 0.099. Together they reach 0.119. The gain comes from new products: 0.086 against 0.064 for text alone ($+0.022$, interval $[0.008, 0.037]$). On known products images add nothing measurable. The validation part does not show the same gain on new products, but it has only 35 of them, and its variation between seeds is as large as the effect.
+
+\textbf{Images are much more useful after learning.} Image kNN reaches 0.020 overall, while the learned image model reaches 0.099. Raw CLIP similarity groups pictures of the same kind, such as white tubes on a white background. The projection learns which visual properties go together in people's baskets.
+
+\textbf{The CLIP title adds nothing} to text and image (0.115 against 0.119). It repeats information already present in the description.
+
+\textbf{ID embeddings hurt.} This was the surprise of the study. Adding them to the text and image model lowers the overall recall from 0.119 to 0.075, and known products lose the most (0.156 to 0.091), although ID vectors are meant for them. A plausible reason is overfitting: a user has about nine training interactions, and the ID part gives each of them 128 free parameters. The exposure figures point the same way: this model shows 99.9\,\% of the catalogue, almost evenly, as if a random component spread its lists. The settings of the full model were chosen with the ID part inside, so a stronger regularisation might reduce the damage.
+
+\textbf{The collaborative signal helps when it comes as a re-ranking.} BPR re-ranking raises the text and image model from 0.119 to 0.133, with known products going from 0.156 to 0.190. New products are unchanged by construction. BPR-MF is trained with its own loss and regularisation, and this separation seems healthier than joint training on so little data.
+
+\subsection{Fusion strategies and controls}\label{sec:fusion}
+\begin{table}[h]\centering\caption{Test results of the fusion strategies (top) and of the controls (bottom), all with ID embeddings and without re-ranking.}\label{tab:fusion}
+\wide{\input{tables/fusion_test}}\end{table}
+
+\textbf{The fusion strategy hardly matters.} The learned gate, the equal average and early concatenation are within 0.001 of each other (Table~\ref{tab:fusion}). The gate does not improve accuracy; its interest is that its weights can be read (Section~\ref{sec:gates}). Late fusion is a little lower, mostly on new products, since each of its three models sees a single modality.
+
+\textbf{ID dropout has a small effect at most.} Without it, new products go from 0.065 to 0.059, but the interval of the difference contains zero. The softmax over known products and the scaled cosine may already keep both terms on a similar scale.
+
+\textbf{The model does look at the pictures.} We shuffled the pictures between products before training. If the image branch only added parameters, nothing would change. New products drop from 0.065 to 0.052 ($-0.013$, interval of the difference $[0.004, 0.023]$).
+
+\begin{table}[h]\centering\caption{Paired bootstrap over test users: difference in Recall@20 and 95\,\% interval. Bold: the interval excludes zero.}\label{tab:boot}
+\wide{\input{tables/bootstrap_test}}\end{table}
+
+\subsection{Who gets shown? Popularity bias}\label{sec:exposure}
+\begin{table}[h]\centering\small\caption{Exposure of products in the top-20 lists (test). The products in the users' own histories have a mean popularity of 36.}\label{tab:exposure}
+\input{tables/exposure}\end{table}
+
+\begin{figure}[h]\centering\includegraphics[width=0.74\textwidth]{exposure}
+\caption{Accuracy against coverage of the catalogue.}\label{fig:exposure}\end{figure}
+
+The products that users really chose have on average 36 interactions. BPR-MF recommends products with 75 on average: it amplifies popularity by a factor of two, and it never shows 61\,\% of the catalogue (Table~\ref{tab:exposure}). This is the popularity bias described in the literature~\cite{abdollahpouri2017}. Since clicks on recommendations feed the next training, the effect can grow with time.
+
+The text and image model without re-ranking offers the best balance (Figure~\ref{fig:exposure}): it shows 82\,\% of the catalogue, its mean popularity is 47, and it is more accurate than BPR-MF. Re-ranking brings accuracy but also brings back part of the bias: the coverage falls to 55\,\% and the mean popularity rises to 66. The weight $\alpha$ is therefore not only a technical setting. It decides between accuracy measured on past behaviour and a fairer exposure of the sellers.
+
+\subsection{Robustness: merging product variants}\label{sec:merged}
+To correct the flaw described in Section~\ref{par:variants}, we group products that share at least half of their reviews and keep one product per group. Fourteen groups cover 34 products; the catalogue goes from 838 to 818 products and the interactions from 18\,559 to 15\,270. The split and all models were computed again.
+
+\begin{table}[h]\centering\caption{Test results after merging product variants.}\label{tab:merged}
+\wide{\input{tables/merged_test}}\end{table}
+
+The conclusions on test do not change (Table~\ref{tab:merged}): the main models keep their order, collaborative models still score zero on new products, and the gain of the \emph{content tower + BPR} over BPR-MF is 0.044, interval $[0.031, 0.057]$.
+
+The validation part tells a different story, and we report it because it matters (Table~\ref{tab:mergedval}). Popularity alone reaches 0.343 there, against 0.031 before, and BPR-MF is slightly \emph{better} than our model overall (0.345 against 0.330). The cause is not the nail polish but the date of the cut. With fewer interactions, the 80\,\% mark moves from 7 to 26 June 2017. In these three weeks a line of foundations (Dermablend) entered the data and quickly gathered reviews. With the first cut these products are new or have at most three reviews, so collaborative models can hardly suggest them. With the second cut they are already among the most popular known products, and five of them make up 32\,\% of the validation interactions, so recommending best-sellers is enough. A shift of three weeks is thus sufficient to change the winner. The advantage of the multi-modal model depends on how many of the purchases concern products that are new at that moment.
+
+\begin{table}[h]\centering\caption{Validation results after merging product variants.}\label{tab:mergedval}
+\wide{\input{tables/merged_val}}\end{table}
+
+\subsection{What does the gate look at?}\label{sec:gates}
+\begin{figure}[h]\centering\includegraphics[width=0.92\textwidth]{gates}
+\caption{Weight given to each modality over the 838 products (content tower, one seed). The vertical line is the mean.}\label{fig:gates}\end{figure}
+
+In the content tower the picture receives the largest mean weight (0.40), before the title (0.33) and the description (0.26), as Figure~\ref{fig:gates} shows. The weights change from product to product, but no modality is ever ignored. They must be read with care: the two CLIP features share information, and a larger weight does not mean a larger effect on accuracy, since the text-only model is better than the image-only one. The demo displays these weights under each recommendation.
+
+\subsection{Extension: fast retrieval with Faiss}
+\begin{table}[h]\centering\small\caption{Search time per query with one thread, and share of the exact top-20 found by HNSW. Beyond 838 products, the index is filled with noisy copies of the real vectors.}\label{tab:faiss}
+\input{tables/faiss}\end{table}
+
+The two-tower score is a dot product, so the lists before re-ranking can come from an index. With our 838 products exact search takes 0.02\,ms, and an approximate index is slower than it (Table~\ref{tab:faiss}). The interest appears with scale: at 100\,000 products HNSW is nine times faster than exact search and finds 93\,\% of the exact top 20. Its search time stays almost constant, while exact search grows with the catalogue. The price is the construction time, about 30 seconds. These large catalogues are simulated: they measure speed, not the quality of recommendations.
+
+\subsection{Extension: interactive demo}
+The web demo has three screens. \emph{Known user} shows the history of a test user, then the lists of BPR-MF and of our model side by side, and marks the products that the user really bought later (Figure~\ref{fig:demo}). \emph{New visitor} lets anybody pick a few products and gets recommendations without an account: the user tower only needs the content of these products, so it also covers \emph{user} cold start. \emph{Similar products} searches the Faiss index. Each recommendation comes with the closest product of the history and the weights of the gate.
+
+\begin{figure}[h]\centering\includegraphics[width=0.86\textwidth]{../../07_EXTRA/screenshots/demo_known_user.png}
+\caption{The demo for one test user. This user was chosen because the example is clear: our model finds two products bought later, both new, and BPR-MF finds none. Over all test users, our model places at least one later purchase in its top 10 for 138 of 732 users, and BPR-MF for 87.}\label{fig:demo}\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Answers to our questions}
+A multi-modal model can recommend new products, with a recall that remains modest in absolute terms (0.065 to 0.086) but that no collaborative model can reach. It can do so without a measurable loss on known products, provided that the collaborative signal is added after training and not inside the model. Text is the strongest single modality; pictures bring additional information for new products. The way modalities are fused is secondary compared with the decision to use both.
+
+\subsection{Limitations}\label{sec:limits}
+\begin{itemize}
+\item \textbf{The 5-core filter helps new products.} It keeps only products with five reviews or more. A product that is new at the cut-off date is thus certain to receive reviews later. In a real shop most new products do not. Pushing all new products up would exploit this: adding a constant bonus to them in Text kNN triples its validation recall. None of our models uses such a bonus, and the re-ranking keeps their positions, but absolute values on new products are optimistic for every model.
+\item \textbf{Small data.} 732 test users and 58 new products give wide intervals. Three seeds only partly describe the variation of training.
+\item \textbf{One category and one cut-off date.} Section~\ref{sec:merged} shows how much results depend on the period.
+\item \textbf{Every review counts as positive}, although 7.6\,\% of them have one or two stars. The model predicts purchases, not satisfaction.
+\item \textbf{Offline evaluation} only rewards products that people found without us. A good suggestion that the user never saw counts as an error.
+\item \textbf{Frozen encoders} trained on general web data may miss details that matter in beauty, such as shades or ingredients.
+\end{itemize}
+
+\subsection{Cold start, sparsity and scalability}
+Item cold start is handled by the content of the product. User cold start is handled by the content of the history: one or two chosen products are enough to produce a list, although we could not measure its quality, because only 19 test users have no history. Sparsity explains our main negative result: with about nine interactions per user, free ID parameters do more harm than good. Scalability is not a concern at our size. For a larger catalogue, the full softmax would need sampled negatives with a correction~\cite{yi2019}, retrieval would use the index of Table~\ref{tab:faiss}, and the re-ranking would only be applied to a few hundred retrieved products.
+
+\subsection{Bias and ethics}
+\begin{itemize}
+\item \textbf{Popularity.} Recommenders decide which sellers are visible. Our measures show that accuracy alone favours a model that hides most of the catalogue. Coverage should be followed next to accuracy.
+\item \textbf{Quality of the product page.} A content model favours products with a good description and a professional picture. Small sellers may be penalised, and sellers may write their pages for the algorithm. This bias replaces the popularity bias rather than removing it.
+\item \textbf{Representation.} CLIP was trained on images from the web and carries their stereotypes. In beauty, this concerns skin tones and gender in particular. We did not measure it, and it should be audited before any real use.
+\item \textbf{Privacy.} The data are public and users are identified by codes, but a purchase history remains personal, and cosmetics can reveal health or habits. The demo runs locally and shows no original identifier. A real system would need consent and a way to be forgotten; a model without user vectors makes the latter easier, because deleting the history is sufficient.
+\item \textbf{Transparency.} The reason shown in the demo is the closest product of the history in the model's space. It is a helpful indication, not a proof of what caused the recommendation.
+\end{itemize}
+
+\subsection{Possible industrial deployment}
+A realistic design would have three steps. (1)~When a seller creates a product, its text and picture are encoded and its vector enters the index within seconds; no training is needed. (2)~For each visit, the user vector is computed from the recent history, and the index returns a few hundred candidates. (3)~A collaborative model re-ranks known products, while a fixed share of positions is kept for new ones. The models would be trained again every night. Before replacing an existing system, an A/B test should compare not only the clicks but also the coverage and the success of new products.
+
+\section{Conclusion}
+We built a recommender that reads product texts and looks at product pictures, and we compared it with classical methods under a strict protocol. The multi-modal model selected on validation improves Recall@20 from 0.082 to 0.108 on test, thanks to new products that collaborative filtering cannot see. The ablation study showed that text and images complement each other for these products, that the choice of fusion matters little, and that on such sparse data ID embeddings do harm: a simpler model, with the collaborative signal added by re-ranking, reaches 0.131.
+
+Three directions follow. The first is to confirm the simple model on other categories and on several cut-off dates. The second is to repeat the study without the 5-core filter, in order to measure new products under real conditions. The third is to replace the fixed weight $\alpha$ by an explicit choice between accuracy and fair exposure.
+
+\section*{Tools used}
+\addcontentsline{toc}{section}{Tools used}
+As required by the course rules, we declare the use of a large language model. \textbf{Claude} (Anthropic) was used to write a large part of the code (time split, evaluation, baselines, two-tower model, ablations, retrieval and demo), to run the experiments, and to draft this report, the technical documentation and the slides. The data cleaning and image scripts were written in the group's repository before that. All numbers in the tables are generated by the code from the result files. The group is responsible for the content.
+
+Software: Python 3.13, PyTorch, Hugging Face Transformers, NumPy, pandas, SciPy, Faiss, Matplotlib and \LaTeX. Pre-trained models: all-MiniLM-L6-v2 and CLIP ViT-B/16.
+
+\begin{thebibliography}{99}\small
+\bibitem{abdollahpouri2017} H.~Abdollahpouri, R.~Burke, B.~Mobasher. Controlling Popularity Bias in Learning-to-Rank Recommendation. \emph{RecSys}, 2017.
+\bibitem{arevalo2017} J.~Arevalo, T.~Solorio, M.~Montes-y-G\'omez, F.~A.~Gonz\'alez. Gated Multimodal Units for Information Fusion. \emph{ICLR Workshop}, 2017.
+\bibitem{covington2016} P.~Covington, J.~Adams, E.~Sargin. Deep Neural Networks for YouTube Recommendations. \emph{RecSys}, 2016.
+\bibitem{dosovitskiy2021} A.~Dosovitskiy et al. An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale. \emph{ICLR}, 2021.
+\bibitem{dacrema2019} M.~Ferrari Dacrema, P.~Cremonesi, D.~Jannach. Are We Really Making Much Progress? A Worrying Analysis of Recent Neural Recommendation Approaches. \emph{RecSys}, 2019.
+\bibitem{hemcauley2016} R.~He, J.~McAuley. VBPR: Visual Bayesian Personalized Ranking from Implicit Feedback. \emph{AAAI}, 2016.
+\bibitem{he2020} X.~He et al. LightGCN: Simplifying and Powering Graph Convolution Network for Recommendation. \emph{SIGIR}, 2020.
+\bibitem{johnson2021} J.~Johnson, M.~Douze, H.~J\'egou. Billion-Scale Similarity Search with GPUs. \emph{IEEE Transactions on Big Data}, 2021.
+\bibitem{koren2009} Y.~Koren, R.~Bell, C.~Volinsky. Matrix Factorization Techniques for Recommender Systems. \emph{IEEE Computer}, 2009.
+\bibitem{krichene2020} W.~Krichene, S.~Rendle. On Sampled Metrics for Item Recommendation. \emph{KDD}, 2020.
+\bibitem{malkov2020} Y.~Malkov, D.~Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs. \emph{IEEE TPAMI}, 2020.
+\bibitem{ni2019} J.~Ni, J.~Li, J.~McAuley. Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects. \emph{EMNLP}, 2019. Data: \url{https://nijianmo.github.io/amazon/index.html}.
+\bibitem{radford2021} A.~Radford et al. Learning Transferable Visual Models From Natural Language Supervision. \emph{ICML}, 2021.
+\bibitem{reimers2019} N.~Reimers, I.~Gurevych. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. \emph{EMNLP}, 2019.
+\bibitem{rendle2009} S.~Rendle, C.~Freudenthaler, Z.~Gantner, L.~Schmidt-Thieme. BPR: Bayesian Personalized Ranking from Implicit Feedback. \emph{UAI}, 2009.
+\bibitem{sarwar2001} B.~Sarwar, G.~Karypis, J.~Konstan, J.~Riedl. Item-Based Collaborative Filtering Recommendation Algorithms. \emph{WWW}, 2001.
+\bibitem{schein2002} A.~Schein, A.~Popescul, L.~Ungar, D.~Pennock. Methods and Metrics for Cold-Start Recommendations. \emph{SIGIR}, 2002.
+\bibitem{volkovs2017} M.~Volkovs, G.~Yu, T.~Poutanen. DropoutNet: Addressing Cold Start in Recommender Systems. \emph{NeurIPS}, 2017.
+\bibitem{wang2020} W.~Wang et al. MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers. \emph{NeurIPS}, 2020.
+\bibitem{wei2019} Y.~Wei et al. MMGCN: Multi-modal Graph Convolution Network for Personalized Recommendation of Micro-video. \emph{ACM MM}, 2019.
+\bibitem{yi2019} X.~Yi et al. Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations. \emph{RecSys}, 2019.
+\bibitem{zhou2023} X.~Zhou, Z.~Shen. A Tale of Two Graphs: Freezing and Denoising Graph Structures for Multimodal Recommendation. \emph{ACM MM}, 2023.
+\end{thebibliography}
+
+\appendix
+\section{Additional results}
+\begin{table}[h]\centering\caption{Test results at the cut-off 10.}
+\wide{\input{tables/main_test_at10}}\end{table}
+\begin{table}[h]\centering\caption{Validation results by modality.}
+\wide{\input{tables/modalities_val}}\end{table}
+\end{document}

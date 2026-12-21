@@ -1,0 +1,32 @@
+% Shared by the report, the technical documentation and the user manual
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,enumitem,caption,listings}
+\usepackage[hidelinks]{hyperref}
+\definecolor{codebg}{HTML}{F5F6F7}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},breaklines=true,columns=fullflexible,
+  frame=single,rulecolor=\color{black!10},keepspaces=true,showstringspaces=false}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt plus 1pt}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\newcommand{\wide}[1]{\resizebox{\textwidth}{!}{#1}}
+\newcommand{\coverpage}[2]{%
+\begin{titlepage}\centering
+{\large Ferhat Abbas University, S\'etif 1\par}\vspace{2pt}
+{4\textsuperscript{th} year, AI Engineering\par}\vspace{2pt}
+{Machine Learning: Recommendation Systems 2026--2027\par}\vspace{2pt}
+{Prof.\ A.\ Moussaoui\par}
+\vspace{3.6cm}
+{\Large Project 18\par}\vspace{8pt}
+{\LARGE\bfseries Multi-modal Recommendation\\[4pt] with Text and Images\par}\vspace{14pt}
+{\large #1\par}
+\vspace{2.6cm}
+{\large Rabah Messai\quad\textbullet\quad Souhil Cheurfi\par}\vspace{6pt}
+{Group \todo{group number}, Section \todo{section}\par}
+\vfill
+#2
+{January 2027\par}
+\end{titlepage}}
