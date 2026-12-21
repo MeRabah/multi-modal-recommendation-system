@@ -20,8 +20,9 @@ pip install -r requirements.txt
 \end{lstlisting}
 
 \section{Prepare the data (once)}
-Download \texttt{Luxury\_Beauty\_5.json.gz} and \texttt{meta\_Luxury\_Beauty.json.gz} and put them in \texttt{raw\_data/Luxury\_Beauty/}. The addresses are in \texttt{05\_DATASETS/dataset\_links.md}. Then run:
+The first command downloads the two raw files (15~MB) into \texttt{raw\_data/Luxury\_Beauty/}. If it fails, download them by hand; the addresses are in \texttt{05\_DATASETS/dataset\_links.md}.
 \begin{lstlisting}
+python -m src.data.download_raw
 python -m src.data.build_processed_dataset
 python -m src.data.time_split
 python -m src.data.download_images

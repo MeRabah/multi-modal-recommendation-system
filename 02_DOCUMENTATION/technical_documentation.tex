@@ -17,6 +17,7 @@ The system turns the raw Amazon files into recommendation lists in five stages: 
 \begin{center}\small
 \begin{tabular}{@{}lp{10.2cm}@{}}\toprule
 Module (\texttt{src/}) & Role\\\midrule
+\texttt{data/download\_raw.py} & download of the two raw files\\
 \texttt{data/dataset\_loader.py} & read the raw \texttt{.json.gz} files, build the text of a product\\
 \texttt{data/build\_processed\_dataset.py} & cleaning, 5-core filter, numeric identifiers\\
 \texttt{data/time\_split.py} & split by date, flags for new products\\
