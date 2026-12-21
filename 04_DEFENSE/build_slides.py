@@ -61,7 +61,7 @@ SLIDES = [
     dict(boxes=[
         text(0.9, 2.0, 11.5, 1.6, ["Multi-modal Recommendation", "with Text and Images"], 44, INK, True),
         text(0.9, 4.0, 11.5, 0.6, "Project 18: recommending products that nobody has bought yet", 22, MUTED),
-        text(0.9, 5.5, 11.5, 1.1, ["Rabah Messai, Souhil Cheurfi",
+        text(0.9, 5.5, 11.5, 1.1, ["Rabah Messai, Souhil Cheurfi, Zinedine Sassi",
                                    "Machine Learning 2026-2027, Prof. A. Moussaoui, Ferhat Abbas University, Sétif 1"], 18, INK),
     ], notes="Speaker 1. Introduce the group and the topic in one sentence."),
     slide("New products get most of the future purchases",
@@ -120,26 +120,26 @@ SLIDES = [
           text(8.4, 1.8, 4.3, 5.0, ["BPR-MF never shows 61 % of the catalogue, and its products are twice as popular as what users really buy.",
                                     "Text + image alone shows 82 %.",
                                     "Re-ranking gains accuracy but brings back part of the bias (55 %)."], 20),
-          notes="Speaker 1. Mean popularity: users' own choices 36, BPR-MF 75, content tower + BPR 66. Also mention ethics: page quality bias, CLIP stereotypes, privacy."),
+          notes="Speaker 3. Mean popularity: users' own choices 36, BPR-MF 75, content tower + BPR 66. Also mention ethics: page quality bias, CLIP stereotypes, privacy."),
     slide("Demo",
           image(SHOTS / "demo_known_user.png", 0.5, 1.4, 7.4, 5.8),
           text(8.4, 1.8, 4.3, 5.0, ["Known user: BPR-MF and our model side by side.",
                                     "New visitor: pick a few products, no account needed.",
                                     "Similar products: Faiss search.",
                                     "localhost:8000/#known=1248"], 21),
-          notes="Both speakers. Start the demo before the defense: python -m src.demo.app. Open #known=1248, then #visitor=0,12, then let the professor pick products. User 1248 is a clear example, chosen on purpose; over all users our top 10 has a hit for 138 of 732, BPR-MF for 87."),
+          notes="All speakers. Start the demo before the defense: python -m src.demo.app. Open #known=1248, then #visitor=0,12, then let the professor pick products. User 1248 is a clear example, chosen on purpose; over all users our top 10 has a hit for 138 of 732, BPR-MF for 87."),
     slide("What limits these results",
           text(0.7, 1.7, 11.9, 5.0, ["The 5-core filter guarantees that a new product gets reviews later, so scores on new products are optimistic for every model.",
                                      "In the raw data, 8 shades of one nail polish share the same reviews. After merging such variants, the test conclusions hold.",
                                      "The date of the cut matters: moving it by three weeks makes BPR-MF win on validation.",
                                      "One category, 732 test users, and offline evaluation only."], 23),
-          notes="Speaker 1. After merging: content tower + BPR 0.121, BPR-MF 0.077 on test; 0.330 against 0.345 on validation."),
+          notes="Speaker 3. After merging: content tower + BPR 0.121, BPR-MF 0.077 on test; 0.330 against 0.345 on validation."),
     slide("Conclusion",
           text(0.7, 1.7, 11.9, 5.0, ["Text and pictures let a model recommend products that collaborative filtering cannot see.",
                                      "With re-ranking, it does so while staying close to BPR-MF on known products.",
                                      "On sparse data, the simpler model without ID embeddings did better on test.",
                                      "Next: other categories and dates, no 5-core filter, and an explicit choice between accuracy and exposure."], 23),
-          notes="Speaker 2. Thank the audience and invite questions."),
+          notes="Speaker 3. Thank the audience and invite questions."),
 ]
 
 
@@ -198,7 +198,7 @@ def write_pptx(path: Path) -> None:
         run.font.color.rgb = RGBColor.from_string(MUTED)
         sl.notes_slide.notes_text_frame.text = s["notes"]
     prs.core_properties.title = "Multi-modal Recommendation with Text and Images"
-    prs.core_properties.author = "Rabah Messai, Souhil Cheurfi"
+    prs.core_properties.author = "Rabah Messai, Souhil Cheurfi, Zinedine Sassi"
     prs.save(path)
 
 

@@ -5,7 +5,7 @@ University, Setif 1. The system recommends Amazon *Luxury Beauty* products by co
 product text, product pictures and past purchases. Its goal is to also recommend **new products**,
 which nobody has reviewed yet and which classical collaborative filtering can never show.
 
-**Group members:** Rabah Messai, Souhil Cheurfi.
+**Group members:** Rabah Messai, Souhil Cheurfi, Zinedine Sassi.
 
 ## Quick start
 

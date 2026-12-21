@@ -1,9 +1,9 @@
 \documentclass[11pt]{article}
 \input{preamble}
 \graphicspath{{figures/}{../02_DOCUMENTATION/architecture_diagrams/}}
-\hypersetup{pdftitle={Multi-modal Recommendation with Text and Images},pdfauthor={Rabah Messai, Souhil Cheurfi}}
+\hypersetup{pdftitle={Multi-modal Recommendation with Text and Images},pdfauthor={Rabah Messai, Souhil Cheurfi, Zinedine Sassi}}
 \begin{document}
-\coverpage{Final report}{\begin{tabular}{p{6cm}p{6cm}}Signature (R.\ Messai):&Signature (S.\ Cheurfi):\\[1.6cm]\end{tabular}\par\vspace{1cm}}
+\coverpage{Final report}{\begin{tabular}{p{4.8cm}p{4.8cm}p{4.8cm}}Signature (R.\ Messai):&Signature (S.\ Cheurfi):&Signature (Z.\ Sassi):\\[1.6cm]\end{tabular}\par\vspace{1cm}}
 
 \begin{abstract}
 \noindent Collaborative filtering learns from past purchases, so it cannot recommend a product that nobody has bought yet. We study this problem on the Amazon \emph{Luxury Beauty} data, where 56\,\% of the interactions in our test period concern products that did not exist in the training period. We build a two-tower model that describes each product by its text (MiniLM) and its picture (CLIP), fuses them with a learned gate, and re-ranks known products with a collaborative model (BPR-MF). With a split by date and a full ranking of the catalogue, the version chosen on validation reaches a Recall@20 of 0.108 on test, against 0.082 for BPR-MF, the best classical baseline, and it finds new products (0.065) where every collaborative model scores zero. The ablation study brings two further lessons. First, text and image are complementary for new products: together they reach 0.086, against 0.064 for text and 0.054 for images. Second, the user and product ID embeddings of our two-tower model \emph{hurt} it: without them, the same model with re-ranking reaches 0.131. This last gain was visible on test but not on validation, so we present it as a finding to confirm. We also report a flaw of the raw data (product variants that share the same reviews), show that the test conclusions survive its correction, and discuss popularity bias, scalability and ethics.
