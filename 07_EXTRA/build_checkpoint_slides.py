@@ -132,10 +132,10 @@ CHECKPOINT1 = [
                 "We always report all products, known products and new products."),
     slide("Who does what",
           table(0.7, 1.7, [7.0, 4.9], [["Part of the work", "Planned lead"],
-                                      ["Data and features: cleaning, time split, text and image vectors", "Souhil Cheurfi"],
-                                      ["Models: baselines", "Souhil Cheurfi and Zinedine Sassi"],
+                                      ["Data and features: cleaning, time split, text and image vectors", "Souhil Cheurfi, helped by Zinedine Sassi"],
+                                      ["Models: baselines", "Souhil Cheurfi and Rabah Messai"],
                                       ["Models: two-tower model", "Rabah Messai"],
-                                      ["Evaluation, demo and report", "Souhil Cheurfi and Zinedine Sassi"]], 0.75, 19),
+                                      ["Evaluation, demo and report", "Zinedine Sassi"]], 0.75, 19),
           notes="The work has three parts: the data and features, the models, and the evaluation with the demo and the "
                 "report. The table shows the planned leads."),
     slide("Next steps and risks",
