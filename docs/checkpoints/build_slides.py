@@ -1,22 +1,21 @@
 """Build the two checkpoint presentations and their speaking scripts.
 
-Writes ``checkpoints/checkpoint1_presentation`` and
-``checkpoints/checkpoint2_presentation`` (``.pptx`` and ``.pdf``), and one
+Writes ``checkpoint1_presentation`` and ``checkpoint2_presentation`` (``.pptx`` and ``.pdf``), and one
 ``_script.md`` per deck. The script of each slide is also in the speaker notes
-of the PowerPoint file. Same requirements as ``build_slides.py``::
+of the PowerPoint file. Needs ``python-pptx`` and Google Chrome (see ``slide_tools.py``)::
 
-    03_CODE/.venv/bin/python 07_EXTRA/build_checkpoint_slides.py
+    python docs/checkpoints/build_slides.py
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from build_slides import (ARCH, FIG, GREEN, INK, MUTED, SHOTS, image, slide, table, text,
+from slide_tools import (ARCH, FIG, GREEN, INK, MUTED, SHOTS, image, slide, table, text,
                           write_pdf, write_pptx)
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "checkpoints"
+OUT = HERE
 IMG = OUT / "img"
 TEAM = "Rabah Messai, Souhil Cheurfi, Zinedine Sassi"
 COURSE = "Project 18, Machine Learning 2026-2027, Prof. A. Moussaoui, Ferhat Abbas University, Sétif 1"
@@ -91,7 +90,7 @@ CHECKPOINT1 = [
                                       ["Remove products whose picture is an advertising banner", "The picture says nothing about the product"],
                                       ["5-core filter: at least 5 reviews per user and product", "Very rare users and products are too noisy"],
                                       ["Number users and products, download the pictures", "Ready for training"]], 0.7, 18),
-          text(0.7, 6.2, 11.9, 0.6, "The scripts are in 03_CODE/src/data, so anyone can repeat these steps.", 18, MUTED),
+          text(0.7, 6.2, 11.9, 0.6, "The scripts are in src/data, so anyone can repeat these steps.", 18, MUTED),
           notes="We clean the data in five steps. We keep products that have both a text and a picture. We keep one review "
                 "per user and product. We remove products whose picture is only an advertising banner. Then we apply a "
                 "5-core filter, so every user and every product has at least five reviews. Finally, we number everything "
@@ -174,7 +173,7 @@ CHECKPOINT2 = [
                 "products only. Known products swap places, and new products keep their position."),
     slide("The code and the tests",
           image(ARCH / "pipeline.png", 0.6, 1.5, 7.8, 5.4),
-          text(8.7, 1.8, 4.0, 5.0, ["03_CODE: source code, notebooks and tests, with the required folders.",
+          text(8.7, 1.8, 4.0, 5.0, ["The repository: source code, notebooks and tests.",
                                     "The Git history keeps every commit with its author.",
                                     "26 automated tests check the data split, the metrics and the models. All of them pass.",
                                     "Command: python -m pytest -q"], 19),

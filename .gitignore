@@ -1,21 +1,36 @@
-.DS_Store
+# Virtual environment
+venv/
+.venv/
 
-# LaTeX build files
+# Data and results, created by the scripts
+raw_data/
+processed_data/
+results/
+docs/tables/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# LaTeX build files (diagrams)
 *.aux
 *.log
 *.out
 *.toc
-*.nav
-*.snm
 *.fls
 *.fdb_latexmk
 *.synctex.gz
 
-# Final archive and recorded video are delivered on the flash drive, not through Git
-*.rar
+# Videos and archives are shared outside Git
 *.mp4
 *.m4a
+*.rar
 dist/
 
-# Filled evaluations are private
-06_PEER_EVALUATION/member*_evaluation.pdf
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

@@ -9,8 +9,7 @@ The data are not stored in this repository. They are public and can be downloade
 - Files used:
   - `Luxury_Beauty_5.json.gz` (5-core reviews)
   - `meta_Luxury_Beauty.json.gz` (product titles, descriptions, picture addresses)
-- Download both with `python -m src.data.download_raw` (from `03_CODE/`), or by hand into
-  `03_CODE/raw_data/Luxury_Beauty/`.
+- Download both with `python -m src.data.download_raw`, or by hand into `raw_data/Luxury_Beauty/`.
 
 Reference: J. Ni, J. Li, J. McAuley. *Justifying Recommendations using Distantly-Labeled Reviews and
 Fine-Grained Aspects.* EMNLP 2019.
