@@ -1,35 +1,33 @@
 # P18: Multi-Modal Recommendation (Text + Image)
 
-Final project of the Machine Learning module, Recommendation Systems 2026-2027 (Prof. A. Moussaoui),
+Project of the Machine Learning module, Recommendation Systems 2026-2027 (Prof. A. Moussaoui),
 Ferhat Abbas University, Setif 1. Members: Rabah Messai, Souhil Cheurfi, Zinedine Sassi.
 
-This repository follows the folder structure required for the flash drive.
+This repository shows the project as of checkpoint 2: the data pipeline, the baselines, the
+two-tower multi-modal model, the evaluation and the web demo.
 
 | Folder | Content |
 |---|---|
-| `01_REPORT/` | final report, figures, tables |
-| `02_DOCUMENTATION/` | technical documentation, user manual, architecture diagrams |
+| `01_REPORT/figures/` | result figures, made by `03_CODE/src/evaluation/report_assets.py` |
+| `02_DOCUMENTATION/architecture_diagrams/` | pipeline and model diagrams |
 | `03_CODE/` | source code, notebooks, tests; start with [its README](03_CODE/README.md) |
-| `04_DEFENSE/` | slides (PowerPoint and PDF); the demo video is added by `make_package.py` |
 | `05_DATASETS/` | links to the data |
-| `06_PEER_EVALUATION/` | blank evaluation form |
-| `07_EXTRA/` | screenshots, scripts that build the slides, narration of the videos, checkpoint presentations and their scripts |
+| `07_EXTRA/` | checkpoint presentations with their speaking scripts, screenshots, narration of the videos |
 
 `03_CODE/` was imported from the team repository
 [SouhilCheurfi/multi-modal-recsys](https://github.com/SouhilCheurfi/multi-modal-recsys) with its history.
 
-The use of a language model (code, report, documentation, slides, videos) is declared in the section
-"Tools used" of the report.
+## Tools used
 
-## Build the documents
+As required by the course rules, we declare the use of a large language model. Claude (Anthropic) was
+used to write a large part of the code (time split, evaluation, baselines, two-tower model, ablations,
+retrieval and demo), to run the experiments, and to draft the documents, the slides and the narration of
+the videos. The data cleaning and image scripts were written in the group's repository before that; their
+docstrings were added later with the same tool. The voice of the videos is synthetic. The group is
+responsible for the content.
 
-Each PDF is built from the `.tex` file next to it (`pdflatex`, run three times). The slides come from
-`07_EXTRA/build_slides.py`.
+## Build the slides
 
-## Before the hand-in
-
-- [ ] Replace the group number and section (`\coverpage` in `01_REPORT/preamble.tex`) and build the three PDFs again
-- [ ] Sign the report
-- [ ] Each member fills `06_PEER_EVALUATION/evaluation_form.pdf` for the other two and saves both pages in one file: `member1_evaluation.pdf`, `member2_evaluation.pdf`, `member3_evaluation.pdf`
-- [ ] Run `python make_package.py <group number>`, then compress the folder with WinRAR (only `.rar` is accepted)
-- [ ] Upload before 5 January 2027, and copy the folder and the `.rar` file to a new flash drive
+```bash
+03_CODE/.venv/bin/python 07_EXTRA/build_checkpoint_slides.py
+```
