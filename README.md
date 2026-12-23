@@ -13,7 +13,7 @@ This repository follows the folder structure required for the flash drive.
 | `04_DEFENSE/` | slides (PowerPoint and PDF); the demo video is added by `make_package.py` |
 | `05_DATASETS/` | links to the data |
 | `06_PEER_EVALUATION/` | blank evaluation form |
-| `07_EXTRA/` | screenshots, script that builds the slides, narration of the videos |
+| `07_EXTRA/` | screenshots, scripts that build the slides, narration of the videos, checkpoint presentations and their scripts |
 
 `03_CODE/` was imported from the team repository
 [SouhilCheurfi/multi-modal-recsys](https://github.com/SouhilCheurfi/multi-modal-recsys) with its history.

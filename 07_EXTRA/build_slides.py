@@ -143,11 +143,11 @@ SLIDES = [
 ]
 
 
-def write_pptx(path: Path) -> None:
+def write_pptx(path: Path, slides: list = SLIDES, title: str = "Multi-modal Recommendation with Text and Images") -> None:
     """Write the editable PowerPoint file."""
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(W), Inches(H)
-    for n, s in enumerate(SLIDES, 1):
+    for n, s in enumerate(slides, 1):
         # layout 5 is "Title Only": the first box fills the real title placeholder
         sl = prs.slides.add_slide(prs.slide_layouts[5])
         for j, b in enumerate(s["boxes"]):
@@ -197,15 +197,15 @@ def write_pptx(path: Path) -> None:
         run.font.size, run.font.name = Pt(12), "Arial"
         run.font.color.rgb = RGBColor.from_string(MUTED)
         sl.notes_slide.notes_text_frame.text = s["notes"]
-    prs.core_properties.title = "Multi-modal Recommendation with Text and Images"
+    prs.core_properties.title = title
     prs.core_properties.author = "Rabah Messai, Souhil Cheurfi, Zinedine Sassi"
     prs.save(path)
 
 
-def write_pdf(path: Path) -> None:
+def write_pdf(path: Path, slides: list = SLIDES) -> None:
     """Write the same slides as HTML and print them to PDF with Chrome."""
     out = []
-    for n, s in enumerate(SLIDES, 1):
+    for n, s in enumerate(slides, 1):
         parts = []
         for j, b in enumerate(s["boxes"]):
             at = f"left:{b['x']}in;top:{b['y']}in;"
