@@ -135,7 +135,7 @@ CHECKPOINT1 = [
                                       ["Data and features: cleaning, time split, text and image vectors", "Souhil Cheurfi, helped by Zinedine Sassi"],
                                       ["Models: baselines", "Souhil Cheurfi and Rabah Messai"],
                                       ["Models: two-tower model", "Rabah Messai"],
-                                      ["Evaluation, demo and report", "Zinedine Sassi"]], 0.75, 19),
+                                      ["Evaluation, demo and report", "Zinedine Sassi and Rabah Messai"]], 0.75, 19),
           notes="The work has three parts: the data and features, the models, and the evaluation with the demo and the "
                 "report. The table shows the planned leads."),
     slide("Next steps and risks",
