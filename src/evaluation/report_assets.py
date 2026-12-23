@@ -6,7 +6,7 @@ typed by hand.
 Usage (from the repo root, after ``ablation`` and ``faiss_index``; the merged-variants
 table also needs ``ablation --data processed_data/merged --out results/merged``)::
 
-    python -m src.evaluation.report_assets           # ../01_REPORT/figures and ../01_REPORT/tables
+    python -m src.evaluation.report_assets           # docs/figures and docs/tables
 """
 
 from __future__ import annotations
@@ -275,7 +275,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Figures and tables of the report.")
     p.add_argument("--data", type=Path, default=DATA_DIR)
     p.add_argument("--results", type=Path, default=Path("results"))
-    p.add_argument("--out", type=Path, default=Path("../01_REPORT"))
+    p.add_argument("--out", type=Path, default=Path("docs"))
     args = p.parse_args()
 
     figs, tabs = args.out / "figures", args.out / "tables"
